@@ -226,8 +226,22 @@ tr:hover td{background:rgba(168,85,247,0.06)}
     <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
       <div style="font-weight:700;color:#f87171;font-size:.95rem;margin-bottom:6px">🔴 ワンボタン FF14 画面録画 ＆ そのままAIスキル回し解析（限定公開・非公開OK）</div>
       <p style="font-size:.8rem;color:var(--text-mute);margin-bottom:10px">
-        「録画開始」を押して FF14 のウィンドウを選ぶだけで録画できます。録画を止めると、そのまま他人に公開せずにAIでスキル回しを解析できます。
+        「録画開始」を押して FF14 のウィンドウを選ぶだけで録画できます。録画を止めると、そのまま他人に公開せずにAIでスキル回し＆ギミックミスを解析できます。
       </p>
+      <div class="form-grid" style="margin-bottom:10px">
+        <div class="field">
+          <label>解析基準・攻略法（ギミック判定基準）</label>
+          <select id="sel-gimmick-rule">
+            <option value="game8" selected>📘 Game8 基準（日本野良主流・基本散開）</option>
+            <option value="idyll">📗 イディルシャイア / ぬけまる基準</option>
+            <option value="dps_only">⚔️ スキル回し・DPS特化（暗黒騎士バースト重視）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>対象コンテンツ名（任意：入力すると精度UP）</label>
+          <input type="text" id="gimmick-content-name" placeholder="例: 至天の座アルカディア零式 ヘビー級2層">
+        </div>
+      </div>
       <div class="btn-row" style="margin-bottom:12px">
         <button type="button" id="btn-rec-start" class="btn-primary" style="background:linear-gradient(135deg,#dc2626,#b91c1c)" onclick="startScreenRecord()">🔴 FF14 画面録画を開始</button>
         <button type="button" id="btn-rec-stop" class="btn-secondary" style="display:none;border-color:#ef4444;color:#f87171" onclick="stopScreenRecord()">⏹️ 録画停止 (<span id="rec-timer">00:00</span>)</button>
@@ -388,6 +402,19 @@ function extractYoutubeId(input) {
   return m ? m[1] : null;
 }
 
+function buildDrkAnalysisPrompt() {
+  const rule = document.getElementById("sel-gimmick-rule")?.value || "game8";
+  const contentName = (document.getElementById("gimmick-content-name")?.value || "").trim();
+  const ruleLabel = rule === "game8"
+    ? "Game8（日本野良主流・基本散開/処理法）"
+    : rule === "idyll"
+    ? "イディルシャイア居住区 / ぬけまる基準"
+    : "スキル回し・DPS最大化特化";
+  const targetLine = contentName ? `対象コンテンツ: ${contentName}\n` : "";
+
+  return `このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ映像を分析し、日本語で分かりやすく評価・アドバイスしてください。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n【解析してほしい項目】\n1. ギミック失敗・被弾・立ち位置ミスの特定（デバフ付与・被ダメ・死亡・ワイプの瞬間があれば、動画の何分何秒頃で何が原因だったか、${ruleLabel}ではどう動くべきだったかを具体的に指摘）\n2. 暗黒騎士のスキル回し（開幕・2分バースト、アビリティの挟み方、GCDが止まっている箇所）\n3. 暗黒バフ・MP・ブラッドゲージ・ブラックナイト（TBN）や軽減バフの活用状況`;
+}
+
 function loadYoutubeVideo() {
   const raw = document.getElementById("yt-url-input").value;
   const vid = extractYoutubeId(raw);
@@ -427,7 +454,7 @@ async function analyzeYoutubeWithGemini() {
         contents: [{
           parts: [
             { file_data: { file_uri: ytUrl } },
-            { text: "このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ動画を分析し、日本語で分かりやすく評価してください。\n1. 開幕・2分バーストのスキル回しやアビリティの挟み方\n2. GCDが止まっている箇所や改善できるポイント（具体的な時間があれば目安も）\n3. 暗黒バフ・MP・ブラッドゲージ・ブラックナイトなどの活用状況" }
+            { text: buildDrkAnalysisPrompt() }
           ]
         }]
       })
@@ -550,7 +577,7 @@ async function analyzeRecordedVideo() {
         contents: [{
           parts: [
             { inline_data: { mime_type: "video/webm", data: base64Data } },
-            { text: "このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ録画を分析し、日本語で分かりやすく評価・アドバイスしてください。\n1. 開幕・バーストのスキル回しやアビリティの挟み方\n2. GCD（攻撃の手）が止まっている箇所や改善できるポイント\n3. 暗黒バフ・MP・ブラッドゲージ・ブラックナイトなどの活用状況" }
+            { text: buildDrkAnalysisPrompt() }
           ]
         }]
       })
