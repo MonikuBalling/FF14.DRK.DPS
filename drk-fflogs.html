@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🌑 暗黒騎士 (DRK) FF Logs 公式API データハブ | FF14</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{
   --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242;
@@ -247,8 +248,29 @@ tr:hover td{background:rgba(168,85,247,0.06)}
         <button type="button" id="btn-rec-stop" class="btn-secondary" style="display:none;border-color:#ef4444;color:#f87171" onclick="stopScreenRecord()">⏹️ 録画停止 (<span id="rec-timer">00:00</span>)</button>
         <a id="btn-rec-download" class="btn-secondary" style="display:none" download="ff14_drk_play.webm">💾 録画をPCに保存</a>
         <button type="button" id="btn-rec-analyze" class="btn-primary" style="display:none" onclick="analyzeRecordedVideo()">🤖 この録画をAIで解析する</button>
+        <button type="button" id="btn-yt-upload" class="btn-primary" style="display:none;background:linear-gradient(135deg,#ef4444,#dc2626)" onclick="uploadToYoutubeUnlisted()">📺 YouTubeへ限定公開でアップ</button>
       </div>
       <video id="rec-preview" controls style="display:none;width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#000"></video>
+
+      <!-- YouTube OAuth 連携設定 -->
+      <div style="margin-top:14px;background:var(--bg-base);border:1px solid var(--line);border-radius:8px;padding:12px 14px">
+        <div style="font-weight:700;font-size:.86rem;color:#fca5a5;margin-bottom:8px">📺 YouTube アカウント紐づけ設定（限定公開アップロード用）</div>
+        <div class="form-grid" style="margin-bottom:8px">
+          <div class="field">
+            <label>Google OAuth クライアントID</label>
+            <input type="text" id="yt-oauth-client-id" placeholder="例: 1234567890-xxxx.apps.googleusercontent.com">
+          </div>
+          <div class="field">
+            <label>動画タイトル（任意）</label>
+            <input type="text" id="yt-video-title" value="FF14 暗黒騎士 プレイ録画" placeholder="FF14 暗黒騎士 プレイ録画">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn-secondary" onclick="connectYoutubeAccount()">🔗 YouTubeアカウントを紐づける（Googleログイン）</button>
+          <span id="yt-auth-status" style="font-size:.78rem;color:var(--text-mute)">未連携</span>
+        </div>
+        <div id="yt-upload-result" style="display:none;margin-top:8px;font-size:.82rem"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -514,6 +536,7 @@ async function startScreenRecord() {
       dlBtn.style.display = "inline-flex";
 
       document.getElementById("btn-rec-analyze").style.display = "inline-flex";
+      document.getElementById("btn-yt-upload").style.display = "inline-flex";
       document.getElementById("btn-rec-start").style.display = "inline-flex";
       document.getElementById("btn-rec-stop").style.display = "none";
     };
@@ -589,6 +612,85 @@ async function analyzeRecordedVideo() {
     out.textContent = text;
   } catch (err) {
     out.textContent = `❌ 解析エラー: ${err.message}\n※長時間の録画でファイルサイズが大きすぎる場合（20MB超）は、1〜3分程度の区切りで録画するとスムーズに解析できます。`;
+  }
+}
+
+// ==========================================
+// 📺 YouTube OAuth 連携 ＆ 限定公開アップロード
+// ==========================================
+let ytAccessToken = null;
+
+window.addEventListener("DOMContentLoaded", () => {
+  const savedYtClient = localStorage.getItem("ff14_yt_oauth_client_id") || "";
+  const el = document.getElementById("yt-oauth-client-id");
+  if (el && savedYtClient) el.value = savedYtClient;
+});
+
+function connectYoutubeAccount() {
+  const clientId = document.getElementById("yt-oauth-client-id").value.trim();
+  if (!clientId) {
+    alert("Google OAuth クライアントID を入力してください。");
+    return;
+  }
+  localStorage.setItem("ff14_yt_oauth_client_id", clientId);
+
+  if (typeof google === "undefined" || !google.accounts || !google.accounts.oauth2) {
+    alert("Google 認証スクリプトを読み込み中です。数秒後にもう一度お試しください。");
+    return;
+  }
+
+  const tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: "https://www.googleapis.com/auth/youtube.upload",
+    callback: (resp) => {
+      if (resp.error) {
+        document.getElementById("yt-auth-status").textContent = "❌ 連携失敗: " + resp.error;
+        return;
+      }
+      ytAccessToken = resp.access_token;
+      document.getElementById("yt-auth-status").innerHTML = `<span style="color:#34d399;font-weight:700">✅ YouTubeアカウント連携済み（限定公開アップロード可能）</span>`;
+    }
+  });
+  tokenClient.requestAccessToken();
+}
+
+async function uploadToYoutubeUnlisted() {
+  if (!recordedBlob) {
+    alert("先に画面録画を行ってください。");
+    return;
+  }
+  if (!ytAccessToken) {
+    alert("先に「🔗 YouTubeアカウントを紐づける」からGoogleログインを完了してください。");
+    return;
+  }
+
+  const resBox = document.getElementById("yt-upload-result");
+  const title = (document.getElementById("yt-video-title").value || "").trim() || "FF14 暗黒騎士 プレイ録画";
+  resBox.style.display = "block";
+  resBox.innerHTML = `<span style="color:#fbbf24">⏳ YouTubeへ限定公開（URLを知っている人のみ）でアップロード中...</span>`;
+
+  try {
+    const metadata = {
+      snippet: { title, description: "FF14 暗黒騎士 プレイ録画（自動アップロード）", categoryId: "20" },
+      status: { privacyStatus: "unlisted" }
+    };
+
+    const form = new FormData();
+    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+    form.append("file", recordedBlob, "ff14_drk_play.webm");
+
+    const res = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=multipart&part=snippet,status", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${ytAccessToken}` },
+      body: form
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || `アップロードエラー (${res.status})`);
+
+    const ytUrl = `https://www.youtube.com/watch?v=${data.id}`;
+    resBox.innerHTML = `✅ <strong>限定公開でアップロード完了！</strong>：<a href="${ytUrl}" target="_blank" rel="noopener" style="color:#60a5fa">${ytUrl} ↗</a>`;
+  } catch (err) {
+    resBox.innerHTML = `<span style="color:#f87171">❌ アップロード失敗: ${err.message}</span>`;
   }
 }
 </script>
