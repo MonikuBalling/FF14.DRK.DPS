@@ -2,7 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#121418">
 <title>🌑 暗黒騎士 (DRK) FF Logs 公式API データハブ | FF14</title>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -94,6 +96,16 @@ tr:hover td{background:rgba(168,85,247,0.06)}
 }
 .mini-fflogs{background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3)}
 .mini-xiva{background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.3)}
+
+@media (max-width: 768px) {
+  body{padding:10px}
+  .header{padding:14px 16px}
+  .header h1{font-size:1.1rem}
+  .panel{padding:14px}
+  .form-grid{grid-template-columns:1fr}
+  .btn-primary, .btn-secondary{width:100%; justify-content:center}
+  th, td{padding:8px 6px; font-size:.78rem}
+}
 </style>
 </head>
 <body>
@@ -103,7 +115,20 @@ tr:hover td{background:rgba(168,85,247,0.06)}
       <h1>🌑 暗黒騎士 (DRK) FF Logs 公式API データハブ</h1>
       <p>FF Logs 公式 GraphQL API (v2) を使用して、暗黒騎士だけの最新DPSランキング・装備・タイムラインを自動取得します。</p>
     </div>
-    <a href="index.html" class="btn-back">🏰 総合ブラウザへ戻る</a>
+    <div class="btn-row">
+      <button type="button" class="btn-secondary" onclick="toggleQrModal()">📱 スマホ用QRコード</button>
+      <a href="index.html" class="btn-back">🏰 総合ブラウザへ戻る</a>
+    </div>
+  </div>
+
+  <!-- スマホ用QRコードパネル -->
+  <div id="qr-panel" class="panel" style="display:none;text-align:center;border-color:rgba(59,130,246,0.5)">
+    <div style="font-weight:700;color:#93c5fd;margin-bottom:8px">📱 スマホのカメラで読み取って専用アプリを開く</div>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fmonikuballing.github.io%2FFF14.DRK.DPS%2Fdrk-fflogs.html" alt="スマホ用QRコード" style="width:180px;height:180px;border-radius:8px;background:#fff;padding:8px;margin:0 auto">
+    <div style="font-size:.78rem;color:var(--text-mute);margin-top:8px">
+      URL: <code>https://monikuballing.github.io/FF14.DRK.DPS/drk-fflogs.html</code><br>
+      ※スマホで開いたら「ホーム画面に追加」するとアプリのように使えます！
+    </div>
   </div>
 
   <!-- API認証設定パネル -->
@@ -326,6 +351,11 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("custom-enc-wrap").style.display = e.target.value === "custom" ? "block" : "none";
   });
 });
+
+function toggleQrModal() {
+  const el = document.getElementById("qr-panel");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
 
 function saveCredentials() {
   const id = document.getElementById("fflogs-client-id").value.trim();
