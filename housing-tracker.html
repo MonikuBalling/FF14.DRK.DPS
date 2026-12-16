@@ -1,0 +1,501 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PaissaDB ハウジング空き地＆抽選倍率トラッカー | FF14</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base);
+  color:var(--text-main); font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; min-height:100vh; padding:20px 16px 80px;
+}
+.wrap{max-width:1240px;margin:0 auto}
+
+header{
+  margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+h1{color:var(--text-main); font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:8px}
+.nav-links{display:flex; gap:8px; flex-wrap:wrap}
+.nav-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:6px 14px; border-radius:6px; text-decoration:none; font-size:.82rem; font-weight:600;
+  display:inline-flex; align-items:center; gap:6px; transition:all .15s;
+}
+.nav-btn:hover{background:var(--bg-elevated); border-color:var(--accent); color:var(--text-main)}
+
+/* コントロール・フィルターバー */
+.ctl-bar{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:16px 18px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+  margin-bottom:16px; box-shadow:0 4px 20px rgba(0,0,0,0.25);
+}
+.ctl-group{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.ctl-group label{font-size:.82rem; color:var(--text-mute); font-weight:600}
+select{
+  background:var(--bg-base); border:1px solid var(--line); color:var(--text-main); border-radius:6px;
+  padding:7px 12px; font-size:.85rem; outline:none; transition:border-color .15s;
+}
+select:focus{border-color:var(--line-focus)}
+
+button.action-btn{
+  background:var(--accent); color:#ffffff; border:none; padding:8px 18px; border-radius:6px;
+  font-size:.84rem; font-weight:700; cursor:pointer; transition:all .15s;
+  display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px var(--accent-glow);
+}
+button.action-btn:hover{background:var(--accent-hover)}
+button.action-btn:disabled{opacity:.5; cursor:wait}
+
+/* 集計サマリーカード */
+.summary-grid{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:16px;
+}
+.stat-card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:14px 16px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.2);
+}
+.stat-title{font-size:.78rem; color:var(--text-mute); font-weight:600}
+.stat-num{font-size:1.6rem; font-weight:700; color:var(--text-main); margin-top:4px}
+.stat-sub{font-size:.72rem; color:var(--text-dim); margin-top:2px}
+
+/* タグフィルター */
+.tag-filters{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px}
+.tag-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:5px 12px; border-radius:6px; font-size:.78rem; font-weight:600; cursor:pointer;
+  transition:all .15s;
+}
+.tag-btn:hover{color:var(--text-main); border-color:var(--accent)}
+.tag-btn.active{background:var(--accent); color:#ffffff; border-color:var(--accent)}
+
+/* ハウジングテーブル */
+.table-panel{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; overflow:hidden;
+  box-shadow:0 4px 20px rgba(0,0,0,0.25); width:100%;
+}
+table{width:100%; border-collapse:collapse; font-size:.82rem; font-variant-numeric:tabular-nums; table-layout:auto}
+th{
+  background:var(--bg-elevated); color:var(--text-mute); font-weight:600; text-align:right;
+  padding:8px 10px; border-bottom:1px solid var(--line); font-size:.76rem; user-select:none; cursor:pointer;
+  white-space:nowrap;
+}
+th:hover{color:var(--text-main)}
+th.active-sort{color:var(--accent); font-weight:700}
+th.sort-asc::after{content:" ▲"}
+th.sort-desc::after{content:" ▼"}
+th:first-child, td:first-child{text-align:left}
+th:nth-child(2), td:nth-child(2){text-align:left}
+td{
+  padding:8px 10px; border-bottom:1px solid var(--line); color:var(--text-main);
+  transition:background .15s; white-space:nowrap;
+}
+tr:hover td{background:rgba(255,255,255,0.02)}
+
+.badge-size{
+  font-size:.75rem; padding:3px 8px; border-radius:4px; font-weight:700; display:inline-block;
+}
+.size-s{background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.4)}
+.size-m{background:rgba(251,191,36,0.15); color:#fbbf24; border:1px solid rgba(251,191,36,0.4)}
+.size-l{background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.4)}
+
+.lottery-zero{color:#34d399; font-weight:700; font-size:.95rem}
+.lottery-mid{color:#fbbf24; font-weight:700}
+.lottery-high{color:#f87171; font-weight:700}
+
+.price-text{color:var(--text-main); font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🏠 PaissaDB ハウジング空き地 ＆ 抽選応募倍率トラッカー</h1>
+      <p style="color:var(--text-mute);font-size:.84rem;margin-top:2px">
+        PaissaDB（zhu.codes/paissa）API連動。指定ワールドの<strong>「空き土地の場所・サイズ・販売価格・現在の応募人数・倍率」</strong>をリアルタイム集計！
+      </p>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-btn">🏰 ロドスト統合ブラウザへ ↗</a>
+      <a href="https://zhu.codes/paissa" target="_blank" rel="noopener noreferrer" class="nav-btn">🌐 本家PaissaDBを開く ↗</a>
+      <a href="ff14-market.html" class="nav-btn">🔍 市場サーチへ ↗</a>
+    </div>
+  </header>
+
+  <!-- コントロールバー -->
+  <div class="ctl-bar">
+    <div class="ctl-group">
+      <label>対象ワールド:</label>
+      <select id="sel-world" onchange="changeWorld(this.value)">
+        <optgroup label="Gaia">
+          <option value="51" selected>Mandragora</option>
+          <option value="43">Alexander</option>
+          <option value="44">Bahamut</option>
+          <option value="46">Durandal</option>
+          <option value="49">Fenrir</option>
+          <option value="50">Ifrit</option>
+          <option value="52">Ridill</option>
+          <option value="57">Tiamat</option>
+        </optgroup>
+        <optgroup label="Mana">
+          <option value="45">Chocobo</option>
+          <option value="47">Anima</option>
+          <option value="48">Asura</option>
+          <option value="70">Hades</option>
+          <option value="71">Ixion</option>
+          <option value="72">Masamune</option>
+          <option value="76">Titan</option>
+        </optgroup>
+        <optgroup label="Elemental">
+          <option value="49">Carbuncle</option>
+          <option value="50">Aegis</option>
+          <option value="51">Atomos</option>
+          <option value="55">Garuda</option>
+          <option value="56">Gungnir</option>
+          <option value="58">Kujata</option>
+          <option value="59">Ramuh</option>
+          <option value="60">Tonberry</option>
+          <option value="61">Typhon</option>
+        </optgroup>
+        <optgroup label="Meteor">
+          <option value="23">Belias</option>
+          <option value="28">Mandragora</option>
+          <option value="32">Ramuh</option>
+          <option value="34">Shinryu</option>
+          <option value="37">Unicorn</option>
+          <option value="41">Valefor</option>
+          <option value="42">Yojimbo</option>
+          <option value="43">Zeromus</option>
+        </optgroup>
+      </select>
+
+      <label>居住区エリア:</label>
+      <select id="sel-district" onchange="filterDistrict(this.value)">
+        <option value="all" selected>すべての居住区 (全エリア)</option>
+        <option value="0">ミスト・ヴィレッジ (リムサ)</option>
+        <option value="1">ラベンダーベッド (グリダニア)</option>
+        <option value="2">ゴブレットビュート (ウルダハ)</option>
+        <option value="3">シロガネ (クガネ)</option>
+        <option value="4">エンピレアム (イシュガルド)</option>
+      </select>
+    </div>
+
+    <div class="ctl-group">
+      <button type="button" class="action-btn" id="btn-fetch" onclick="fetchPaissaData()">
+        🔄 空き地データを再取得
+      </button>
+    </div>
+  </div>
+
+  <!-- 集計サマリー -->
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="stat-title">🏠 現在の空き地総数</div>
+      <div class="stat-num" id="stat-total-open">---</div>
+      <div class="stat-sub">購入・抽選応募可能な区画</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-title">🌟 応募数ゼロ（競争率なし・即当確）</div>
+      <div class="stat-num lottery-zero" id="stat-zero-bids">---</div>
+      <div class="stat-sub">現在入札0件の超狙い目区画</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-title">🏰 サイズ内訳（S / M / L）</div>
+      <div class="stat-num" id="stat-sizes" style="font-size:1.25rem">---</div>
+      <div class="stat-sub">M・Lサイズは特に競争率高</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-title">📡 データ取得状況</div>
+      <div class="stat-num" id="stat-status" style="font-size:1.05rem;color:var(--text-mute)">待機中</div>
+      <div class="stat-sub" id="stat-time">---</div>
+    </div>
+  </div>
+
+  <!-- サイズ別フィルター -->
+  <div class="tag-filters">
+    <button type="button" class="tag-btn active" onclick="filterSize('all', this)">すべてのサイズ</button>
+    <button type="button" class="tag-btn" onclick="filterSize('S', this)">Sサイズのみ</button>
+    <button type="button" class="tag-btn" onclick="filterSize('M', this)">Mサイズのみ</button>
+    <button type="button" class="tag-btn" onclick="filterSize('L', this)">Lサイズのみ</button>
+    <button type="button" class="tag-btn" onclick="filterZeroBidsOnly(this)">🎯 入札0件（狙い目）のみ</button>
+  </div>
+
+  <!-- 空き地一覧テーブル -->
+  <div class="table-panel">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:220px" onclick="setSort('district')">居住区 <span class="sort-icon">⇅</span></th>
+          <th style="width:140px" onclick="setSort('location')">区・番地 <span class="sort-icon">⇅</span></th>
+          <th style="width:100px" onclick="setSort('size')">サイズ <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('price')">販売価格 <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('bids')">現在の応募人数（倍率） <span class="sort-icon">⇅</span></th>
+          <th>区分（FC/個人）</th>
+          <th>状態</th>
+        </tr>
+      </thead>
+      <tbody id="housing-table-body">
+        <!-- JSで展開 -->
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const DISTRICT_NAMES = {
+  0: "ミスト・ヴィレッジ",
+  1: "ラベンダーベッド",
+  2: "ゴブレットビュート",
+  3: "シロガネ",
+  4: "エンピレアム"
+};
+
+let currentWorldId = 51; // Mandragora (Gaia)
+let rawOpenPlots = [];
+let activeDistrict = "all";
+let activeSize = "all";
+let onlyZeroBids = false;
+
+// ソート状態
+let sortKey = "bids"; // 初期は応募人数順（狙い目順）
+let sortOrder = "asc"; // 応募が少ない順
+
+function formatGil(n) {
+  if (n === null || n === undefined || isNaN(n)) return "---";
+  return Number(n).toLocaleString() + " ギル";
+}
+
+function changeWorld(wId) {
+  currentWorldId = parseInt(wId, 10);
+  fetchPaissaData();
+}
+
+function filterDistrict(d) {
+  activeDistrict = d;
+  renderTable();
+}
+
+function filterSize(sz, btnEl) {
+  activeSize = sz;
+  document.querySelectorAll(".tag-filters .tag-btn").forEach(b => {
+    if (b.textContent.includes("サイズ")) b.classList.remove("active");
+  });
+  if (btnEl) btnEl.classList.add("active");
+  renderTable();
+}
+
+function filterZeroBidsOnly(btnEl) {
+  onlyZeroBids = !onlyZeroBids;
+  if (onlyZeroBids) {
+    btnEl.classList.add("active");
+  } else {
+    btnEl.classList.remove("active");
+  }
+  renderTable();
+}
+
+function setSort(key) {
+  if (sortKey === key) {
+    sortOrder = sortOrder === "asc" ? "desc" : "asc";
+  } else {
+    sortKey = key;
+    sortOrder = "asc";
+  }
+  updateHeaderSortClasses();
+  renderTable();
+}
+
+function updateHeaderSortClasses() {
+  const keys = ['district', 'location', 'size', 'price', 'bids'];
+  const ths = document.querySelectorAll("thead th");
+  ths.forEach((th, idx) => {
+    th.classList.remove("active-sort", "sort-asc", "sort-desc");
+    if (keys[idx] === sortKey) {
+      th.classList.add("active-sort");
+      th.classList.add(sortOrder === "asc" ? "sort-asc" : "sort-desc");
+    }
+  });
+}
+
+// PaissaDB API から指定ワールドの空き地・抽選データを取得
+async function fetchPaissaData() {
+  const btn = document.getElementById("btn-fetch");
+  const statStatus = document.getElementById("stat-status");
+  btn.disabled = true;
+  statStatus.textContent = "PaissaDB API問い合わせ中...";
+
+  try {
+    // PaissaDB API: GET https://paissadb.zhu.codes/worlds/{world_id}
+    const url = `https://paissadb.zhu.codes/worlds/${currentWorldId}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Paissa APIエラー: " + res.status);
+    const data = await res.json();
+
+    const districts = data.districts || [];
+    rawOpenPlots = [];
+
+    districts.forEach(d => {
+      const dId = d.id;
+      const dName = DISTRICT_NAMES[dId] || `居住区 ${dId}`;
+      const openPlots = d.open_plots || [];
+
+      openPlots.forEach(p => {
+        // PaissaDBは0-indexなので +1 して人間用の表示番号に
+        const wardNum = (p.ward_number !== undefined ? p.ward_number : 0) + 1;
+        const plotNum = (p.plot_number !== undefined ? p.plot_number : 0) + 1;
+        const sizeStr = p.size === 0 ? "S" : (p.size === 1 ? "M" : "L");
+        const price = p.price || 0;
+        const bids = p.lotto_entries !== undefined ? p.lotto_entries : 0;
+        const lottoPhase = p.lotto_phase || 1; // 1: 応募期間, 2: 結果発表
+
+        rawOpenPlots.push({
+          districtId: dId,
+          districtName: dName,
+          ward: wardNum,
+          plot: plotNum,
+          size: sizeStr,
+          price: price,
+          bids: bids,
+          phase: lottoPhase,
+          raw: p
+        });
+      });
+    });
+
+    const now = new Date();
+    document.getElementById("stat-status").innerHTML = `<span style="color:#34d399">正常取得</span>`;
+    document.getElementById("stat-time").textContent = `最終更新: ${now.toLocaleTimeString()}`;
+
+    updateSummary();
+    renderTable();
+
+  } catch (err) {
+    console.error("PaissaDB error:", err);
+    document.getElementById("stat-status").innerHTML = `<span style="color:var(--danger)">接続エラー</span>`;
+    document.getElementById("stat-time").textContent = "PaissaDBへのアクセスに失敗しました";
+    // サンプルデータでプレビュー表示
+    useSampleData();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function updateSummary() {
+  document.getElementById("stat-total-open").textContent = `${rawOpenPlots.length} 箇所`;
+  const zeroBids = rawOpenPlots.filter(p => p.bids === 0).length;
+  document.getElementById("stat-zero-bids").textContent = `${zeroBids} 箇所`;
+
+  const sCount = rawOpenPlots.filter(p => p.size === "S").length;
+  const mCount = rawOpenPlots.filter(p => p.size === "M").length;
+  const lCount = rawOpenPlots.filter(p => p.size === "L").length;
+  document.getElementById("stat-sizes").textContent = `S: ${sCount} / M: ${mCount} / L: ${lCount}`;
+}
+
+function renderTable() {
+  const tbody = document.getElementById("housing-table-body");
+  tbody.innerHTML = "";
+
+  let list = rawOpenPlots.filter(p => {
+    if (activeDistrict !== "all" && String(p.districtId) !== String(activeDistrict)) return false;
+    if (activeSize !== "all" && p.size !== activeSize) return false;
+    if (onlyZeroBids && p.bids > 0) return false;
+    return true;
+  });
+
+  // ソート
+  list.sort((a, b) => {
+    let valA, valB;
+    switch (sortKey) {
+      case "district":
+        valA = a.districtName; valB = b.districtName;
+        return sortOrder === "asc" ? valA.localeCompare(valB, "ja") : valB.localeCompare(valA, "ja");
+      case "location":
+        valA = a.ward * 100 + a.plot;
+        valB = b.ward * 100 + b.plot;
+        break;
+      case "size":
+        const weight = { S: 1, M: 2, L: 3 };
+        valA = weight[a.size] || 0;
+        valB = weight[b.size] || 0;
+        break;
+      case "price":
+        valA = a.price; valB = b.price;
+        break;
+      case "bids":
+      default:
+        valA = a.bids; valB = b.bids;
+        break;
+    }
+    if (valA < valB) return sortOrder === "asc" ? -1 : 1;
+    if (valA > valB) return sortOrder === "asc" ? 1 : -1;
+    return 0;
+  });
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-mute)">該当する条件の空き土地は見つかりませんでした。</td></tr>`;
+    return;
+  }
+
+  list.forEach(p => {
+    const tr = document.createElement("tr");
+
+    let sizeBadge = "";
+    if (p.size === "S") sizeBadge = `<span class="badge-size size-s">Sサイズ</span>`;
+    else if (p.size === "M") sizeBadge = `<span class="badge-size size-m">Mサイズ</span>`;
+    else sizeBadge = `<span class="badge-size size-l">Lサイズ</span>`;
+
+    let bidsText = "";
+    if (p.bids === 0) {
+      bidsText = `<span class="lottery-zero">0 人 (当選率 100%)</span>`;
+    } else if (p.bids <= 5) {
+      bidsText = `<span class="lottery-mid">${p.bids} 人 (約 ${Math.round(100 / (p.bids + 1))}% )</span>`;
+    } else {
+      bidsText = `<span class="lottery-high">${p.bids} 人 (激戦区)</span>`;
+    }
+
+    tr.innerHTML = `
+      <td><strong style="color:var(--text-main)">${escapeHtml(p.districtName)}</strong></td>
+      <td>第 <strong>${p.ward}</strong> 区 ${p.plot} 番地</td>
+      <td>${sizeBadge}</td>
+      <td class="price-text">${formatGil(p.price)}</td>
+      <td>${bidsText}</td>
+      <td style="color:var(--text-mute);font-size:.78rem">FC / 個人（一般）</td>
+      <td><span style="color:#34d399">抽選受付中</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function useSampleData() {
+  rawOpenPlots = [
+    { districtId: 0, districtName: "ミスト・ヴィレッジ", ward: 24, plot: 5, size: "S", price: 3187500, bids: 0, phase: 1 },
+    { districtId: 0, districtName: "ミスト・ヴィレッジ", ward: 18, plot: 30, size: "M", price: 17500000, bids: 4, phase: 1 },
+    { districtId: 1, districtName: "ラベンダーベッド", ward: 7, plot: 11, size: "S", price: 3000000, bids: 1, phase: 1 },
+    { districtId: 2, districtName: "ゴブレットビュート", ward: 12, plot: 8, size: "S", price: 2850000, bids: 0, phase: 1 },
+    { districtId: 3, districtName: "シロガネ", ward: 30, plot: 60, size: "L", price: 45000000, bids: 18, phase: 1 },
+    { districtId: 4, districtName: "エンピレアム", ward: 15, plot: 22, size: "S", price: 3000000, bids: 0, phase: 1 }
+  ];
+  updateSummary();
+  renderTable();
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  updateHeaderSortClasses();
+  fetchPaissaData();
+});
+</script>
+</body>
+</html>
+

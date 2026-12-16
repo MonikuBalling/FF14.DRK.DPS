@@ -1,0 +1,253 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>アチーブメント・マウント・ミニオン収集チェッカー | FF14</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base);
+  color:var(--text-main); font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; min-height:100vh; padding:20px 16px 80px;
+}
+.wrap{max-width:1240px;margin:0 auto}
+
+header{
+  margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+h1{color:var(--text-main); font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:8px}
+.nav-links{display:flex; gap:8px; flex-wrap:wrap}
+.nav-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:6px 14px; border-radius:6px; text-decoration:none; font-size:.82rem; font-weight:600;
+  display:inline-flex; align-items:center; gap:6px; transition:all .15s;
+}
+.nav-btn:hover{background:var(--bg-elevated); border-color:var(--accent); color:var(--text-main)}
+
+/* 収集プログレスサマリー */
+.progress-summary{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:18px;
+}
+.p-card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:16px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.2);
+}
+.p-title{font-size:.82rem; color:var(--text-mute); font-weight:600}
+.p-val{font-size:1.5rem; font-weight:700; color:var(--text-main); margin:4px 0}
+.bar-track{width:100%; height:8px; background:var(--bg-base); border-radius:4px; overflow:hidden; border:1px solid var(--line)}
+.bar-fill{height:100%; background:var(--accent); width:0%; transition:width .3s}
+
+/* フィルタータブ */
+.tab-filters{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px}
+.tab-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:6px 14px; border-radius:6px; font-size:.8rem; font-weight:600; cursor:pointer;
+  transition:all .15s;
+}
+.tab-btn:hover{color:var(--text-main); border-color:var(--accent)}
+.tab-btn.active{background:var(--accent); color:#ffffff; border-color:var(--accent)}
+
+/* アイテムグリッド */
+.items-grid{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px;
+}
+.item-card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:12px 14px;
+  display:flex; align-items:center; gap:12px; cursor:pointer; transition:all .15s; user-select:none;
+}
+.item-card:hover{border-color:var(--accent); transform:translateY(-1px)}
+.item-card.obtained{border-color:rgba(52,211,153,0.4); background:rgba(52,211,153,0.04)}
+.check-circle{
+  width:22px; height:22px; border-radius:50%; border:2px solid var(--line); display:flex;
+  align-items:center; justify-content:center; font-size:.75rem; color:transparent; transition:all .15s;
+  flex-shrink:0;
+}
+.item-card.obtained .check-circle{
+  border-color:#34d399; background:#34d399; color:#0f172a; font-weight:900;
+}
+.item-info{flex:1; overflow:hidden}
+.item-name{font-size:.88rem; font-weight:700; color:var(--text-main); white-space:nowrap; text-overflow:ellipsis; overflow:hidden}
+.item-source{font-size:.74rem; color:var(--text-dim); margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🏆 アチーブメント・マウント・ミニオン収集チェッカー（Completionist方式）</h1>
+      <p style="color:var(--text-mute);font-size:.84rem;margin-top:2px">
+        海外で大人気の収集トラッカー『FFXIV Completionist』を再現。マウントやミニオンの入手状況をワンクリックでチェック・管理！
+      </p>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-btn">🏰 ロドスト統合ブラウザへ ↗</a>
+      <a href="https://jp.finalfantasyxiv.com/lodestone/character/" target="_blank" rel="noopener noreferrer" class="nav-btn">📖 マイキャラクター公開ページ ↗</a>
+    </div>
+  </header>
+
+  <!-- 収集プログレス -->
+  <div class="progress-summary">
+    <div class="p-card">
+      <div class="p-title">🐎 マウント収集状況</div>
+      <div class="p-val" id="stat-mount">0 / 0 (0%)</div>
+      <div class="bar-track"><div class="bar-fill" id="fill-mount" style="background:#38bdf8"></div></div>
+    </div>
+    <div class="p-card">
+      <div class="p-title">🐾 ミニオン収集状況</div>
+      <div class="p-val" id="stat-minion">0 / 0 (0%)</div>
+      <div class="bar-track"><div class="bar-fill" id="fill-minion" style="background:#c084fc"></div></div>
+    </div>
+    <div class="p-card">
+      <div class="p-title">🎵 オーケストリオン譜</div>
+      <div class="p-val" id="stat-music">0 / 0 (0%)</div>
+      <div class="bar-track"><div class="bar-fill" id="fill-music" style="background:#fbbf24"></div></div>
+    </div>
+  </div>
+
+  <!-- カテゴリタブ -->
+  <div class="tab-filters">
+    <button type="button" class="tab-btn active" onclick="setCategory('mount', this)">🐎 マウント</button>
+    <button type="button" class="tab-btn" onclick="setCategory('minion', this)">🐾 ミニオン</button>
+    <button type="button" class="tab-btn" onclick="setCategory('music', this)">🎵 オーケストリオン譜</button>
+    <button type="button" class="tab-btn" onclick="filterUnobtained(this)">🎯 未所持のみ表示</button>
+  </div>
+
+  <!-- カード一覧グリッド -->
+  <div class="items-grid" id="items-grid">
+    <!-- JSで展開 -->
+  </div>
+</div>
+
+<script>
+const COLLECTION_DATA = {
+  mount: [
+    { id: 1, name: "マイチョコボ", src: "グランドカンパニー支給品" },
+    { id: 2, name: "魔導アーマー", src: "メインクエスト「究極幻想アルテマウェポン」" },
+    { id: 3, name: "ユニコーン", src: "幻術士クラスクエスト Lv30" },
+    { id: 4, name: "キリン", src: "新生極蛮神馬 6種コンプリート" },
+    { id: 5, name: "鳳凰", src: "蒼天極蛮神鳥 7種コンプリート" },
+    { id: 6, name: "九尾のカムイ", src: "紅蓮極蛮神犬 7種コンプリート" },
+    { id: 7, name: "ランダーバッフェ", src: "漆黒極蛮神竜 7種コンプリート" },
+    { id: 8, name: "バハムルス", src: "黄金極蛮神羽 7種コンプリート" },
+    { id: 9, name: "ファットキャット", src: "モグステーション / オプションアイテム" },
+    { id: 10, name: "金斗雲", src: "キャンペーン特典 / モグステーション" },
+    { id: 11, name: "アマロ", src: "全バトルジョブ Lv80カンスト報酬" }
+  ],
+  minion: [
+    { id: 101, name: "マメット・オメガM", src: "次元の狭間オメガ：アルファ編4 / リテイナー" },
+    { id: 102, name: "マメット・オメガF", src: "次元の狭間オメガ：アルファ編4 / リテイナー" },
+    { id: 103, name: "ファットキャット", src: "漁師リテイナーベンチャー：水脈G14等" },
+    { id: 104, name: "マメット・アイメリク", src: "モグステーション限定" },
+    { id: 105, name: "ミドガルズオルム", src: "メインクエスト「黙約の塔」クリア" },
+    { id: 106, name: "マメット・アルバート", src: "漆黒のヴィランズ FATEバイカラー交換" },
+    { id: 107, name: "マメット・ウクラマト", src: "黄金のレガシー メインクエスト" }
+  ],
+  music: [
+    { id: 201, name: "天つ風 (砕けぬ思い)", src: "ツクヨミ討滅戦ドロップ" },
+    { id: 202, name: "砕けぬ思い (オーケストラ)", src: "ゴールドソーサー交換" },
+    { id: 203, name: "Close in the Distance", src: "ウルティマ・トゥーレ FATE交換" },
+    { id: 204, name: "Flow (ピアノアレンジ)", src: "メインクエスト完了報酬" },
+    { id: 205, name: "黄金のレガシー テーマ曲", src: "黄金エリアFATEバイカラー" }
+  ]
+};
+
+let currentCat = "mount";
+let onlyUnobtained = false;
+let userChecked = {};
+
+try {
+  userChecked = JSON.parse(localStorage.getItem("ff14_collection_checked") || "{}");
+} catch (e) {}
+
+function saveChecked() {
+  try {
+    localStorage.setItem("ff14_collection_checked", JSON.stringify(userChecked));
+  } catch (e) {}
+  updateProgress();
+}
+
+function setCategory(cat, btnEl) {
+  currentCat = cat;
+  document.querySelectorAll(".tab-filters .tab-btn").forEach(b => {
+    if (!b.textContent.includes("未所持")) b.classList.remove("active");
+  });
+  if (btnEl) btnEl.classList.add("active");
+  renderGrid();
+}
+
+function filterUnobtained(btnEl) {
+  onlyUnobtained = !onlyUnobtained;
+  btnEl.classList.toggle("active", onlyUnobtained);
+  renderGrid();
+}
+
+function toggleItem(id) {
+  userChecked[id] = !userChecked[id];
+  saveChecked();
+  renderGrid();
+}
+
+function updateProgress() {
+  ['mount', 'minion', 'music'].forEach(cat => {
+    const list = COLLECTION_DATA[cat] || [];
+    const total = list.length;
+    const count = list.filter(item => userChecked[item.id]).length;
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+
+    const statEl = document.getElementById(`stat-${cat}`);
+    const fillEl = document.getElementById(`fill-${cat}`);
+    if (statEl) statEl.textContent = `${count} / ${total} (${pct}%)`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+  });
+}
+
+function renderGrid() {
+  const container = document.getElementById("items-grid");
+  container.innerHTML = "";
+
+  const list = COLLECTION_DATA[currentCat] || [];
+  const filtered = onlyUnobtained ? list.filter(it => !userChecked[it.id]) : list;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--text-mute)">該当するアイテムはありません。</div>`;
+    return;
+  }
+
+  filtered.forEach(it => {
+    const isObtained = !!userChecked[it.id];
+    const card = document.createElement("div");
+    card.className = `item-card ${isObtained ? 'obtained' : ''}`;
+    card.onclick = () => toggleItem(it.id);
+
+    card.innerHTML = `
+      <div class="check-circle">✓</div>
+      <div class="item-info">
+        <div class="item-name">${escapeHtml(it.name)}</div>
+        <div class="item-source">入手: ${escapeHtml(it.src)}</div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  updateProgress();
+  renderGrid();
+});
+</script>
+</body>
+</html>
+

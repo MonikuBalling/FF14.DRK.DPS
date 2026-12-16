@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌑 暗黒騎士 (DRK) FF Logs 公式API データハブ | FF14</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#a855f7; --accent-hover:#9333ea; --gold:#fbbf24; --success:#10b981; --danger:#ef4444;
+  --blue:#3b82f6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; padding:20px;
+}
+.wrap{max-width:1240px; margin:0 auto}
+
+.header{
+  background:linear-gradient(135deg, rgba(88,28,135,0.35), rgba(24,27,34,0.95));
+  border:1px solid rgba(168,85,247,0.45); border-radius:12px; padding:20px 24px;
+  margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;
+  box-shadow:0 8px 30px rgba(0,0,0,0.35);
+}
+.header h1{font-size:1.35rem; font-weight:700; color:#fff; display:flex; align-items:center; gap:10px}
+.header p{font-size:.85rem; color:var(--text-mute); margin-top:4px}
+.btn-back{
+  background:var(--bg-elevated); color:var(--text-main); border:1px solid var(--line);
+  text-decoration:none; padding:8px 14px; border-radius:8px; font-size:.82rem; font-weight:600;
+}
+.btn-back:hover{border-color:var(--accent); color:#fff}
+
+.panel{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:10px; padding:18px 20px;
+  margin-bottom:18px; box-shadow:0 4px 20px rgba(0,0,0,0.25);
+}
+.panel-title{
+  font-size:1rem; font-weight:700; color:#e9d5ff; margin-bottom:12px; display:flex; align-items:center; gap:8px;
+}
+
+.form-grid{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;
+}
+.field label{display:block; font-size:.78rem; color:var(--text-mute); margin-bottom:4px; font-weight:600}
+.field input, .field select{
+  width:100%; background:var(--bg-base); border:1px solid var(--line); color:var(--text-main);
+  padding:9px 12px; border-radius:8px; font-size:.88rem; outline:none;
+}
+.field input:focus, .field select:focus{border-color:var(--accent)}
+
+.btn-row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.btn-primary{
+  background:linear-gradient(135deg, #9333ea, #7e22ce); color:#fff; border:none;
+  padding:10px 18px; border-radius:8px; font-size:.88rem; font-weight:700; cursor:pointer;
+  transition:all .15s; display:inline-flex; align-items:center; gap:6px;
+}
+.btn-primary:hover{filter:brightness(1.12); transform:translateY(-1px)}
+.btn-secondary{
+  background:var(--bg-elevated); color:var(--text-main); border:1px solid var(--line);
+  padding:9px 14px; border-radius:8px; font-size:.84rem; font-weight:600; cursor:pointer;
+  text-decoration:none; display:inline-flex; align-items:center; gap:6px;
+}
+.btn-secondary:hover{border-color:var(--accent); color:#fff}
+
+.guide-box{
+  background:rgba(59,130,246,0.08); border:1px solid rgba(59,130,246,0.3); border-radius:8px;
+  padding:12px 16px; font-size:.82rem; color:var(--text-main); margin-top:12px; line-height:1.6;
+}
+.guide-box ol{margin-left:18px; margin-top:4px}
+.guide-box a{color:#60a5fa}
+
+.status-msg{
+  margin-top:10px; padding:10px 14px; border-radius:8px; font-size:.84rem; display:none;
+}
+.status-ok{background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#34d399}
+.status-err{background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#f87171}
+
+table{width:100%; border-collapse:collapse; font-size:.86rem}
+th, td{padding:10px 12px; text-align:left; border-bottom:1px solid var(--line)}
+th{background:var(--bg-elevated); color:var(--text-mute); font-weight:700; font-size:.78rem}
+tr:hover td{background:rgba(168,85,247,0.06)}
+.dps-val{font-weight:700; color:var(--gold); font-size:.95rem}
+.rank-badge{
+  display:inline-block; min-width:28px; text-align:center; padding:2px 6px; border-radius:4px;
+  background:rgba(168,85,247,0.2); color:#e9d5ff; font-weight:700; font-size:.78rem;
+}
+.mini-link{
+  font-size:.74rem; padding:4px 8px; border-radius:5px; text-decoration:none; font-weight:600;
+  display:inline-block; margin-right:4px;
+}
+.mini-fflogs{background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3)}
+.mini-xiva{background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>🌑 暗黒騎士 (DRK) FF Logs 公式API データハブ</h1>
+      <p>FF Logs 公式 GraphQL API (v2) を使用して、暗黒騎士だけの最新DPSランキング・装備・タイムラインを自動取得します。</p>
+    </div>
+    <a href="index.html" class="btn-back">🏰 総合ブラウザへ戻る</a>
+  </div>
+
+  <!-- API認証設定パネル -->
+  <div class="panel">
+    <div class="panel-title">🔑 1. FF Logs API クライアント設定（ブラウザ内にのみ保存）</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Client ID</label>
+        <input type="text" id="fflogs-client-id" placeholder="例: 9a8b7c6d-1234-5678-xxxx-xxxxxxxxxxxx">
+      </div>
+      <div class="field">
+        <label>Client Secret</label>
+        <input type="password" id="fflogs-client-secret" placeholder="Client Secret を貼り付け">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn-secondary" onclick="saveCredentials()">💾 キーをブラウザに保存</button>
+      <a href="https://www.fflogs.com/api/clients/" target="_blank" rel="noopener" class="btn-secondary">🌐 FF Logs API管理画面を開く ↗</a>
+    </div>
+
+    <div class="guide-box">
+      <strong>📌 無料APIキー（Client ID / Secret）の取得手順（1分で完了）：</strong>
+      <ol>
+        <li><a href="https://www.fflogs.com/api/clients/" target="_blank" rel="noopener">FF Logs API Clients ページ</a> を開き、ログインします。</li>
+        <li><strong>「Create Client」</strong> をクリックし、Name に <code>MyDRKHub</code>、Redirect URL に <code>http://localhost</code> を入力して作成します。</li>
+        <li>発行された <strong>Client ID</strong> と <strong>Client Secret</strong> を上の欄に貼り付けて「保存」を押せば準備完了です！</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- データ取得コントロール -->
+  <div class="panel">
+    <div class="panel-title">📊 2. 暗黒騎士 (DarkKnight) ランキング＆スキル回しデータ取得</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>対象ボス / 階層（Encounter ID）</label>
+        <select id="sel-encounter">
+          <option value="101">アルカディア：ヘビー級 1層 (Encounter 101)</option>
+          <option value="102" selected>アルカディア：ヘビー級 2層 (Encounter 102)</option>
+          <option value="103">アルカディア：ヘビー級 3層 (Encounter 103)</option>
+          <option value="104">アルカディア：ヘビー級 4層 (Encounter 104)</option>
+          <option value="custom">手動で Encounter ID を指定...</option>
+        </select>
+      </div>
+      <div class="field" id="custom-enc-wrap" style="display:none">
+        <label>カスタム Encounter ID</label>
+        <input type="number" id="custom-encounter-id" value="102" placeholder="例: 102">
+      </div>
+      <div class="field">
+        <label>DPS指標</label>
+        <select id="sel-metric">
+          <option value="rdps" selected>rDPS（シナジー貢献込み）</option>
+          <option value="dps">aDPS / 個人DPS</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn-primary" onclick="fetchDrkRankings()">⚡ 暗黒騎士データを取得する</button>
+    </div>
+
+    <div id="status-msg" class="status-msg"></div>
+  </div>
+
+  <!-- 結果テーブル -->
+  <div class="panel">
+    <div class="panel-title">🏆 暗黒騎士 (DRK) 上位ランキング＆スキル回し解析リンク</div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>順位</th>
+            <th>プレイヤー名</th>
+            <th>サーバー</th>
+            <th>DPS</th>
+            <th>戦闘時間</th>
+            <th>解析・タイムライン</th>
+          </tr>
+        </thead>
+        <tbody id="drk-table-body">
+          <tr>
+            <td colspan="6" style="text-align:center;color:var(--text-mute);padding:28px">
+              上の欄に Client ID / Secret を設定して「⚡ 暗黒騎士データを取得する」を押してください。
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY_ID = "fflogs_client_id";
+const STORAGE_KEY_SECRET = "fflogs_client_secret";
+
+window.addEventListener("DOMContentLoaded", () => {
+  const savedId = localStorage.getItem(STORAGE_KEY_ID) || "";
+  const savedSec = localStorage.getItem(STORAGE_KEY_SECRET) || "";
+  document.getElementById("fflogs-client-id").value = savedId;
+  document.getElementById("fflogs-client-secret").value = savedSec;
+
+  document.getElementById("sel-encounter").addEventListener("change", (e) => {
+    document.getElementById("custom-enc-wrap").style.display = e.target.value === "custom" ? "block" : "none";
+  });
+});
+
+function saveCredentials() {
+  const id = document.getElementById("fflogs-client-id").value.trim();
+  const sec = document.getElementById("fflogs-client-secret").value.trim();
+  localStorage.setItem(STORAGE_KEY_ID, id);
+  localStorage.setItem(STORAGE_KEY_SECRET, sec);
+  showStatus("APIキーをブラウザに保存しました。", true);
+}
+
+function showStatus(msg, isOk) {
+  const el = document.getElementById("status-msg");
+  el.textContent = msg;
+  el.className = "status-msg " + (isOk ? "status-ok" : "status-err");
+  el.style.display = "block";
+}
+
+function formatDuration(ms) {
+  const totalSec = Math.floor((ms || 0) / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+async function getAccessToken(clientId, clientSecret) {
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: clientId,
+    client_secret: clientSecret
+  });
+  const res = await fetch("https://www.fflogs.com/oauth/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString()
+  });
+  if (!res.ok) {
+    throw new Error(`認証エラー (${res.status}): Client ID または Client Secret を確認してください。`);
+  }
+  const data = await res.json();
+  return data.access_token;
+}
+
+async function fetchDrkRankings() {
+  const clientId = document.getElementById("fflogs-client-id").value.trim();
+  const clientSecret = document.getElementById("fflogs-client-secret").value.trim();
+  if (!clientId || !clientSecret) {
+    showStatus("Client ID と Client Secret を入力してください。", false);
+    return;
+  }
+
+  const selEnc = document.getElementById("sel-encounter").value;
+  const encounterId = selEnc === "custom"
+    ? parseInt(document.getElementById("custom-encounter-id").value, 10)
+    : parseInt(selEnc, 10);
+  const metric = document.getElementById("sel-metric").value;
+
+  showStatus("FF Logs API へ接続し、暗黒騎士のデータを取得中...", true);
+
+  try {
+    const token = await getAccessToken(clientId, clientSecret);
+    const query = `
+      query ($encounterId: Int!, $metric: CharacterRankingMetricType!) {
+        worldData {
+          encounter(id: $encounterId) {
+            name
+            characterRankings(specName: "DarkKnight", metric: $metric, page: 1)
+          }
+        }
+      }
+    `;
+    const res = await fetch("https://www.fflogs.com/api/v2/client", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`
+      },
+      body: JSON.stringify({ query, variables: { encounterId, metric } })
+    });
+
+    if (!res.ok) {
+      throw new Error(`GraphQL APIエラー (${res.status})`);
+    }
+    const json = await res.json();
+    if (json.errors && json.errors.length > 0) {
+      throw new Error(json.errors[0].message);
+    }
+
+    const enc = json.data?.worldData?.encounter;
+    const rankings = enc?.characterRankings?.rankings || [];
+    renderRankings(rankings, enc?.name || `Encounter ${encounterId}`);
+    showStatus(`✅ ${enc?.name || "対象コンテンツ"} の暗黒騎士データ（${rankings.length}件）を取得しました！`, true);
+  } catch (err) {
+    showStatus(`❌ 取得失敗: ${err.message}`, false);
+  }
+}
+
+function renderRankings(rankings, encName) {
+  const tbody = document.getElementById("drk-table-body");
+  if (!rankings || rankings.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-mute);padding:24px">該当データが見つかりませんでした。Encounter ID を変更してお試しください。</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rankings.slice(0, 50).map((r, idx) => {
+    const reportCode = r.report?.code || "";
+    const fightId = r.report?.fightID || "";
+    const fflogsUrl = reportCode ? `https://ja.fflogs.com/reports/${reportCode}#fight=${fightId}&type=casts` : "#";
+    const xivaUrl = reportCode ? `https://xivanalysis.com/fflogs/${reportCode}/${fightId}` : "#";
+    const serverName = r.server ? `${r.server.name} (${r.server.region})` : "-";
+    const dps = r.amount ? Number(r.amount).toLocaleString("ja-JP", { maximumFractionDigits: 1 }) : "-";
+
+    return `
+      <tr>
+        <td><span class="rank-badge">#${idx + 1}</span></td>
+        <td style="font-weight:700;color:#fff">${r.name || "Unknown"}</td>
+        <td style="color:var(--text-mute)">${serverName}</td>
+        <td class="dps-val">${dps}</td>
+        <td>${formatDuration(r.duration)}</td>
+        <td>
+          ${reportCode ? `
+            <a href="${fflogsUrl}" target="_blank" rel="noopener" class="mini-link mini-fflogs">📜 スキル回し(Casts) ↗</a>
+            <a href="${xivaUrl}" target="_blank" rel="noopener" class="mini-link mini-xiva">🔍 XIVAnalysis解析 ↗</a>
+          ` : "-"}
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>万能マクロビルダー ＆ 公式コマンド辞書・変わり種パレット | FF14</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base);
+  color:var(--text-main); font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; min-height:100vh; padding:20px 16px 80px;
+}
+.wrap{max-width:1280px;margin:0 auto}
+
+header{
+  margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+h1{color:var(--text-main); font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:8px}
+.nav-links{display:flex; gap:8px; flex-wrap:wrap}
+.nav-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:6px 14px; border-radius:6px; text-decoration:none; font-size:.82rem; font-weight:600;
+  display:inline-flex; align-items:center; gap:6px; transition:all .15s;
+}
+.nav-btn:hover{background:var(--bg-elevated); border-color:var(--accent); color:var(--text-main)}
+
+/* 3カラム / 2カラムレイアウト */
+.layout-grid{display:grid; grid-template-columns:380px 1fr; gap:18px}
+@media (max-width:960px){.layout-grid{grid-template-columns:1fr}}
+
+.card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:18px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.25); display:flex; flex-direction:column; gap:16px;
+}
+.card h2{font-size:1rem; color:var(--text-main); font-weight:700; display:flex; align-items:center; gap:6px}
+
+/* コマンドパレット・辞書 */
+.palette-tabs{display:flex; gap:4px; background:var(--bg-base); padding:3px; border-radius:6px; border:1px solid var(--line); overflow-x:auto}
+.p-tab-btn{
+  background:transparent; border:none; color:var(--text-mute); padding:6px 10px; border-radius:4px;
+  font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap; transition:all .15s;
+}
+.p-tab-btn:hover{color:var(--text-main)}
+.p-tab-btn.active{background:var(--accent); color:#ffffff}
+
+.cmd-search-box{
+  width:100%; background:var(--bg-base); border:1px solid var(--line); color:var(--text-main);
+  border-radius:6px; padding:8px 12px; font-size:.85rem; outline:none;
+}
+.cmd-search-box:focus{border-color:var(--line-focus)}
+
+.cmd-list{
+  display:flex; flex-direction:column; gap:6px; max-height:480px; overflow-y:auto; padding-right:4px;
+}
+.cmd-item{
+  background:var(--bg-base); border:1px solid var(--line); border-radius:6px; padding:10px 12px;
+  cursor:pointer; transition:all .15s; display:flex; flex-direction:column; gap:4px;
+}
+.cmd-item:hover{border-color:var(--accent); background:var(--bg-elevated)}
+.cmd-head{display:flex; justify-content:space-between; align-items:center}
+.cmd-name{font-family:Consolas,monospace; font-weight:700; color:#60a5fa; font-size:.86rem}
+.cmd-tag{font-size:.7rem; padding:2px 6px; border-radius:4px; background:rgba(255,255,255,0.06); color:var(--text-dim)}
+.cmd-desc{font-size:.78rem; color:var(--text-mute); line-height:1.4}
+.cmd-example{font-family:Consolas,monospace; font-size:.72rem; color:#34d399; background:rgba(52,211,153,0.08); padding:3px 6px; border-radius:3px}
+
+/* 変わり種バッジ */
+.badge-novelty{background:rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.4)}
+
+/* 右カラム: 1から組めるエディタ＆行リスト */
+.builder-area{display:flex; flex-direction:column; gap:16px}
+
+/* 行ビルダー */
+.lines-container{
+  display:flex; flex-direction:column; gap:6px; background:var(--bg-base); border:1px solid var(--line);
+  border-radius:8px; padding:12px; min-height:220px;
+}
+.macro-line-row{
+  display:flex; align-items:center; gap:8px; background:var(--bg-surface); border:1px solid var(--line);
+  border-radius:6px; padding:6px 10px; font-size:.84rem;
+}
+.line-num{color:var(--text-dim); font-size:.75rem; font-family:Consolas,monospace; width:22px; text-align:right}
+.line-input{
+  flex:1; background:transparent; border:none; color:#34d399; font-family:Consolas,monospace;
+  font-size:.88rem; outline:none;
+}
+.line-btn{
+  background:transparent; border:none; color:var(--text-dim); cursor:pointer; font-size:.85rem; padding:2px 6px;
+  border-radius:4px;
+}
+.line-btn:hover{color:var(--danger); background:rgba(239,68,68,0.1)}
+
+.add-line-btn{
+  background:var(--bg-elevated); border:1px dashed var(--line); color:var(--text-mute);
+  padding:8px; border-radius:6px; font-size:.8rem; cursor:pointer; text-align:center; transition:all .15s;
+}
+.add-line-btn:hover{border-color:var(--accent); color:var(--text-main)}
+
+/* マクロアイコン選択ピッカー */
+.icon-picker-box{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:14px;
+}
+.icon-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(44px, 1fr)); gap:6px; margin-top:8px}
+.icon-chip{
+  width:44px; height:44px; border-radius:6px; background:var(--bg-base); border:1px solid var(--line);
+  display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all .15s; overflow:hidden;
+  font-size:1.1rem;
+}
+.icon-chip:hover{border-color:var(--accent); transform:scale(1.08)}
+.icon-chip.selected{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent)}
+
+/* 出力・コピペ */
+textarea.final-macro{
+  width:100%; height:200px; background:var(--bg-base); border:1px solid var(--line); color:#34d399;
+  font-family:Consolas,monospace; font-size:.9rem; padding:12px; border-radius:6px; resize:vertical; outline:none;
+  line-height:1.6;
+}
+
+.copy-btn{
+  background:var(--accent); color:#ffffff; border:none; padding:8px 18px; border-radius:6px;
+  font-size:.86rem; font-weight:700; cursor:pointer; transition:all .15s;
+  box-shadow:0 2px 8px var(--accent-glow); display:inline-flex; align-items:center; gap:6px;
+}
+.copy-btn:hover{background:var(--accent-hover)}
+
+.status-pill{
+  display:flex; gap:12px; font-size:.8rem; color:var(--text-mute); align-items:center;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>⚡ FF14 万能マクロビルダー ＆ 公式コマンド辞書・変わり種パレット</h1>
+      <p style="color:var(--text-mute);font-size:.84rem;margin-top:2px">
+        公式ロードストーン・エオルゼアデータベースのテキストコマンド全集からパーツを選び、アイコン設定・変わり種ネタまで1から自由に組み上げ！
+      </p>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-btn">🏰 ロドスト統合ブラウザへ ↗</a>
+      <a href="craft-simulator.html" class="nav-btn">🔨 クラフトソルバーへ ↗</a>
+      <a href="https://jp.finalfantasyxiv.com/lodestone/playguide/db/text_command/" target="_blank" rel="noopener noreferrer" class="nav-btn">📖 公式テキストコマンドDB ↗</a>
+    </div>
+  </header>
+
+  <div class="layout-grid">
+    <!-- 左カラム: 公式コマンド辞書＆変わり種パレット -->
+    <div class="card">
+      <h2>📖 公式コマンド辞書 ＆ 変わり種パレット</h2>
+
+      <input type="text" id="cmd-search" class="cmd-search-box" placeholder="コマンドや用途で検索（例: 抜刀, ターゲット, マウント, サドルバッグ...）" oninput="filterCommands()">
+
+      <!-- パレットタブ -->
+      <div class="palette-tabs">
+        <button type="button" class="p-tab-btn active" onclick="setPaletteCat('popular', this)">🏆 使用率No.1定番</button>
+        <button type="button" class="p-tab-btn" onclick="setPaletteCat('novelty', this)">✨ 変わり種・裏技</button>
+        <button type="button" class="p-tab-btn" onclick="setPaletteCat('battle', this)">⚔️ 戦闘・ターゲット</button>
+        <button type="button" class="p-tab-btn" onclick="setPaletteCat('convenient', this)">🎒 快適・日常便利</button>
+        <button type="button" class="p-tab-btn" onclick="setPaletteCat('system', this)">🖥️ システム・HUD</button>
+      </div>
+
+      <div class="cmd-list" id="cmd-list">
+        <!-- JSで展開 -->
+      </div>
+
+      <div style="font-size:.76rem;color:var(--text-dim);border-top:1px solid var(--line);padding-top:8px">
+        💡 コマンドをクリックすると、右側のマクロエディタに1行ずつ自動挿入されます。
+      </div>
+    </div>
+
+    <!-- 右カラム: 1から組めるマクロエディタ＆アイコンセレクター -->
+    <div class="builder-area">
+      <!-- アイコン選択＆プリセット設定 -->
+      <div class="icon-picker-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>
+            <h3 style="font-size:.92rem;color:var(--text-main);font-weight:700">🎨 マクロのアイコン（/micon）を選択</h3>
+            <span style="font-size:.76rem;color:var(--text-mute)">ホットバーに置いた時の見た目・リキャスト・消費リソースを反映します</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input type="text" id="custom-micon-input" placeholder="任意のスキル名（例: スプリント）" style="background:var(--bg-base);border:1px solid var(--line);color:var(--text-main);padding:4px 8px;border-radius:4px;font-size:.8rem" onchange="applyCustomMicon(this.value)">
+            <button type="button" class="nav-btn" style="padding:4px 8px;font-size:.78rem" onclick="applyCustomMicon(document.getElementById('custom-micon-input').value)">適用</button>
+          </div>
+        </div>
+
+        <div class="icon-grid" id="icon-grid">
+          <!-- 代表的公式アイコンパレット -->
+        </div>
+      </div>
+
+      <!-- 1行ずつ組み立てエディタ -->
+      <div class="card" style="gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>🛠️ マクロ行エディタ（最大15行・並び替え可能）</h2>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="nav-btn" style="font-size:.78rem;padding:4px 10px" onclick="clearAllLines()">🗑️ 全クリア</button>
+            <button type="button" class="nav-btn" style="font-size:.78rem;padding:4px 10px;background:var(--bg-elevated);color:var(--text-main)" onclick="insertCommonHeader()">⚙️ 基本ヘッダー挿入</button>
+          </div>
+        </div>
+
+        <div class="lines-container" id="lines-container">
+          <!-- 行リストが動的生成 -->
+        </div>
+
+        <div class="add-line-btn" onclick="addNewLine()">
+          ➕ 新しい行を追加する（+ 行）
+        </div>
+      </div>
+
+      <!-- 完成マクロ＆コピペ出力エリア -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h2>📋 完成したゲーム内マクロ</h2>
+          <button type="button" class="copy-btn" onclick="copyFinalMacro()">
+            📋 マクロをコピー
+          </button>
+        </div>
+
+        <textarea id="final-macro-text" class="final-macro" readonly placeholder="左のコマンドや行エディタに入力するとここにリアルタイム出力されます"></textarea>
+
+        <div class="status-pill">
+          <span>行数: <strong id="stat-line-count" style="color:#34d399">0</strong> / 15 行</span>
+          <span>文字数: <strong id="stat-char-count">0</strong> 文字</span>
+          <span id="stat-line-warning" style="display:none;color:var(--danger)">⚠️ 15行を超えています！ゲーム内では15行目までしか実行されません</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 公式テキストコマンド集 ＆ 変わり種・裏技集
+const OFFICIAL_COMMANDS = [
+  // 使用率No.1・殿堂入り定番マクロ
+  {
+    cat: "popular",
+    name: "マウント・スプリント圧縮（殿堂入り）",
+    cmd: "/micon \"スプリント\"\n/merror off\n/mount \"マイチョコボ\" <me>\n/generalaction \"スプリント\"",
+    desc: "全プレイヤー使用率No.1！外ではマウントに乗り、街中・IDや騎乗中は降りてスプリント。1枠で2役こなす神マクロ。",
+    tag: "殿堂入り★5"
+  },
+  {
+    cat: "popular",
+    name: "挨拶 ＆ タンクスタンス自動ON",
+    cmd: "/merror off\n/p よろしくお願いします！\n/ac \"ロイヤルガード\" <me>\n/ac \"グリットスタンス\" <me>\n/ac \"アイアンウィル\" <me>\n/ac \"ディフェンダー\" <me>",
+    desc: "全タンク必須！ID突入時の挨拶と同時に自分のジョブのスタンスを自動付与。入れ忘れ事故を完全防止。",
+    tag: "タンク必須"
+  },
+  {
+    cat: "popular",
+    name: "ワンボタン・レベルシンク (/lsync)",
+    cmd: "/merror off\n/lsync on",
+    desc: "F.A.T.E.突入時に画面右の小さなボタンを押さずに、ワンボタンで即座にレベルシンク。",
+    tag: "FATE必須"
+  },
+  {
+    cat: "popular",
+    name: "FATE急行（下馬＋シンク＋スタンス）",
+    cmd: "/merror off\n/mount\n/lsync on\n/ac \"ロイヤルガード\" <me>\n/ac \"グリットスタンス\" <me>\n/ac \"アイアンウィル\" <me>\n/ac \"ディフェンダー\" <me>",
+    desc: "マウントでFATEに突撃して押すだけ！下馬・レベルシンク・解除されたスタンスの再付与を一括実行。",
+    tag: "超高効率"
+  },
+  {
+    cat: "popular",
+    name: "迅速レイズ ＆ PTチャット通知",
+    cmd: "/micon \"レイズ\"\n/merror off\n/ac \"迅速魔\" <me> <wait.1>\n/ac \"レイズ\" <t>\n/p <t> さんに迅速レイズ！ <se.1>",
+    desc: "ヒーラー・赤魔・召喚の定番。他のヒラとの被り蘇生を防ぎ、MPと迅速の無駄遣いを防止。",
+    tag: "ヒラ必須"
+  },
+  {
+    cat: "popular",
+    name: "挑発 ＆ シャドウ・スイッチ音通知",
+    cmd: "/micon \"挑発\"\n/merror off\n/ac \"挑発\" <t>\n/p <t> に挑発！スイッチお願いします <se.2>",
+    desc: "極や零式のタンクスイッチで相方タンクに交代を確実に伝える定番音マクロ。",
+    tag: "タンク高難度"
+  },
+  {
+    cat: "popular",
+    name: "テンキー /as ターゲット合わせ",
+    cmd: "/merror off\n/as <2>",
+    desc: "PTリスト2番目（MT）が殴っている敵に一瞬でタゲを合わせる。雑魚フェーズで全員集中攻撃。",
+    tag: "DPS/ST定番"
+  },
+  {
+    cat: "popular",
+    name: "フォーカスターゲット即時セット",
+    cmd: "/focustarget <t>",
+    desc: "ボスをワンボタンでフォーカスターゲット枠に固定。詠唱バーを見逃さない必須マクロ。",
+    tag: "全ジョブ定番"
+  },
+
+  // 変わり種・裏技・面白い
+  {
+    cat: "novelty",
+    name: "納刀中光る武器維持",
+    cmd: "/bm on\n/sit <wait.1>\n/sit",
+    desc: "武器を構えた時の光エフェクトを、納刀して背負ったまま光らせ続ける裏技マクロ。",
+    tag: "裏技"
+  },
+  {
+    cat: "novelty",
+    name: "サイコロ・ロシアンルーレット",
+    cmd: "/random",
+    desc: "0〜999までのランダムな数字をチャットに出力。順番決めやFC内イベントに最適。",
+    tag: "遊戯"
+  },
+  {
+    cat: "novelty",
+    name: "指定ダイスロール (/dice 10)",
+    cmd: "/dice 10",
+    desc: "1〜指定した数値（10など）までのランダム数字を出力。",
+    tag: "遊戯"
+  },
+  {
+    cat: "novelty",
+    name: "現在の累計プレイ時間表示",
+    cmd: "/playtime",
+    desc: "自分だけに総プレイ時間（〇日〇時間）を通知。",
+    tag: "お役立ち"
+  },
+  {
+    cat: "novelty",
+    name: "マウント専用BGM ON/OFFトグル",
+    cmd: "/mountbgm",
+    desc: "マウント騎乗時のBGMを鳴らすか、フィールドの環境曲のままで走るかをワンクリック切り替え。",
+    tag: "快適"
+  },
+  {
+    cat: "novelty",
+    name: "フィールドマーカー全消し",
+    cmd: "/fieldmarking off",
+    desc: "床に置かれたA, B, Cなどのマーカーを一瞬で綺麗に全消去。",
+    tag: "実用"
+  },
+
+  // 快適・日常便利
+  {
+    cat: "convenient",
+    name: "マウント ＋ スプリント圧縮",
+    cmd: "/merror off\n/mount \"マイチョコボ\" <me>\n/generalaction \"スプリント\"",
+    desc: "停止時はマウント騎乗、騎乗中に押すと降りてスプリントダッシュする圧縮マクロ。",
+    tag: "移動時短"
+  },
+  {
+    cat: "convenient",
+    name: "サドルバッグ一発展開",
+    cmd: "/saddlebag",
+    desc: "どこにいてもチョコボかばん（サドルバッグ）を開く。",
+    tag: "インベントリ"
+  },
+  {
+    cat: "convenient",
+    name: "グループポーズ（撮影モード）起動",
+    cmd: "/gpose",
+    desc: "シャッターチャンスを一瞬で逃さずSS撮影モードに入る。",
+    tag: "撮影"
+  },
+  {
+    cat: "convenient",
+    name: "テレポウィンドウ展開",
+    cmd: "/teleport",
+    desc: "メニューを開かずにテレポ先一覧を一発オープン。",
+    tag: "移動"
+  },
+  {
+    cat: "convenient",
+    name: "デジョン発動",
+    cmd: "/return",
+    desc: "お気に入りホームポイントへ帰還。",
+    tag: "移動"
+  },
+
+  // 戦闘・ターゲット
+  {
+    cat: "battle",
+    name: "マウスオーバー蘇生（迅速付き）",
+    cmd: "/micon \"レイズ\"\n/merror off\n/ac \"迅速魔\" <me> <wait.1>\n/ac \"レイズ\" <mo>\n/ac \"レイズ\" <t>",
+    desc: "PTリストの上にマウスを乗せるだけでターゲットを変えずに最速蘇生。",
+    tag: "ヒーラー"
+  },
+  {
+    cat: "battle",
+    name: "足元グラウンドターゲット設置",
+    cmd: "/micon \"アサイラム\"\n/merror off\n/ac \"アサイラム\" <t>\n/ac \"アサイラム\" <me>",
+    desc: "ターゲットがいれば敵足元、いなければ自分足元に直接設置。",
+    tag: "GT即時"
+  },
+  {
+    cat: "battle",
+    name: "アシスト・タゲ合わせ (/as <2>)",
+    cmd: "/merror off\n/as <2>",
+    desc: "PTリスト2番目（MTタンク等）が殴っている敵を瞬時にターゲット。",
+    tag: "ターゲット"
+  },
+  {
+    cat: "battle",
+    name: "フォーカスターゲット即タゲ (/ta <focus>)",
+    cmd: "/ta <focus>",
+    desc: "ボスなどをフォーカスしておき、ワンボタンでターゲットを戻す。",
+    tag: "ターゲット"
+  },
+  {
+    cat: "battle",
+    name: "挑発 ＋ チャット音通知",
+    cmd: "/micon \"挑発\"\n/merror off\n/ac \"挑発\" <t>\n/p <t> に挑発！ <se.2>",
+    desc: "STからのスイッチ時に確実に味方に知らせる。",
+    tag: "タンク"
+  },
+
+  // システム・HUD
+  {
+    cat: "system",
+    name: "HUDレイアウト切り替え (/hudlayout)",
+    cmd: "/hudlayout 1",
+    desc: "1番（戦闘用）や2番（街・SS用）のUI配置を瞬時にロード。",
+    tag: "HUD"
+  },
+  {
+    cat: "system",
+    name: "ホットバー表示/非表示トグル",
+    cmd: "/hotbar display 5",
+    desc: "メニュー用ホットバーを折りたたんだり開いたりする。",
+    tag: "ホットバー"
+  },
+  {
+    cat: "system",
+    name: "マクロエラー赤字非表示",
+    cmd: "/merror off",
+    desc: "スキル不発時の「実行できませんでした」という赤字警告を画面に出さない。",
+    tag: "基本設定"
+  },
+  {
+    cat: "system",
+    name: "自分宛て通知 (/echo)",
+    cmd: "/echo ⏰ タイマー完了！次の作業へ",
+    desc: "自分自身にだけ届く緑色のチャットメッセージ。",
+    tag: "通知"
+  }
+];
+
+// 公式代表アイコンパレット（XIVAPI / 汎用）
+const PRESET_ICONS = [
+  { name: "スプリント", act: "スプリント", emoji: "👟" },
+  { name: "テレポ", act: "テレポ", emoji: "🌐" },
+  { name: "デジョン", act: "デジョン", emoji: "🏠" },
+  { name: "レイズ", act: "レイズ", emoji: "✨" },
+  { name: "迅速魔", act: "迅速魔", emoji: "⚡" },
+  { name: "挑発", act: "挑発", emoji: "🛡️" },
+  { name: "ランパート", act: "ランパート", emoji: "🏰" },
+  { name: "チョコボ", act: "マイチョコボ", emoji: "🐥" },
+  { name: "お辞儀", act: "お辞儀", emoji: "🙇" },
+  { name: "手を振る", act: "手を振る", emoji: "👋" },
+  { name: "修理", act: "修理", emoji: "🔨" },
+  { name: "マテリア装着", act: "マテリア装着", emoji: "💎" }
+];
+
+let macroLines = [
+  "/micon \"スプリント\"",
+  "/merror off",
+  "/generalaction \"スプリント\""
+];
+
+let activePaletteCat = "popular";
+
+function setPaletteCat(cat, btnEl) {
+  activePaletteCat = cat;
+  document.querySelectorAll(".p-tab-btn").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderCommandList();
+}
+
+function filterCommands() {
+  renderCommandList();
+}
+
+function renderCommandList() {
+  const q = document.getElementById("cmd-search").value.trim().toLowerCase();
+  const container = document.getElementById("cmd-list");
+  container.innerHTML = "";
+
+  const filtered = OFFICIAL_COMMANDS.filter(c => {
+    if (activePaletteCat !== "all" && c.cat !== activePaletteCat && !q) return false;
+    if (q) {
+      return c.name.toLowerCase().includes(q) || c.cmd.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q);
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div style="text-align:center;padding:18px;color:var(--text-mute);font-size:.8rem">該当するコマンドが見つかりませんでした。</div>`;
+    return;
+  }
+
+  filtered.forEach(c => {
+    const div = document.createElement("div");
+    div.className = "cmd-item";
+    const tagBadge = c.cat === "novelty" ? `<span class="cmd-tag badge-novelty">${c.tag}</span>` : `<span class="cmd-tag">${c.tag}</span>`;
+
+    div.innerHTML = `
+      <div class="cmd-head">
+        <strong class="cmd-name">${escapeHtml(c.name)}</strong>
+        ${tagBadge}
+      </div>
+      <div class="cmd-desc">${escapeHtml(c.desc)}</div>
+      <div class="cmd-example">${escapeHtml(c.cmd.split("\n")[0])}${c.cmd.includes("\n") ? "..." : ""}</div>
+    `;
+
+    div.onclick = () => {
+      // マクロエディタに行を一括挿入
+      const newLines = c.cmd.split("\n");
+      newLines.forEach(l => {
+        if (macroLines.length < 15) {
+          macroLines.push(l);
+        }
+      });
+      renderLines();
+    };
+
+    container.appendChild(div);
+  });
+}
+
+// アイコンピッカー描画
+function renderIconPicker() {
+  const grid = document.getElementById("icon-grid");
+  grid.innerHTML = "";
+
+  PRESET_ICONS.forEach(ic => {
+    const chip = document.createElement("div");
+    chip.className = "icon-chip";
+    chip.title = `/micon "${ic.act}"`;
+    chip.innerHTML = ic.emoji;
+
+    chip.onclick = () => {
+      document.querySelectorAll(".icon-chip").forEach(c => c.classList.remove("selected"));
+      chip.classList.add("selected");
+      applyCustomMicon(ic.act);
+    };
+
+    grid.appendChild(chip);
+  });
+}
+
+function applyCustomMicon(actName) {
+  if (!actName) return;
+  // 1行目に /micon があれば書き換え、なければ先頭に追加
+  const miconLine = `/micon "${actName}"`;
+  if (macroLines.length > 0 && macroLines[0].startsWith("/micon")) {
+    macroLines[0] = miconLine;
+  } else {
+    macroLines.unshift(miconLine);
+  }
+  renderLines();
+}
+
+// 行エディタの描画
+function renderLines() {
+  const container = document.getElementById("lines-container");
+  container.innerHTML = "";
+
+  macroLines.forEach((line, idx) => {
+    const row = document.createElement("div");
+    row.className = "macro-line-row";
+    row.innerHTML = `
+      <span class="line-num">${idx + 1}</span>
+      <input type="text" class="line-input" value="${escapeHtml(line)}" oninput="updateLine(${idx}, this.value)">
+      <button type="button" class="line-btn" title="上へ移動" onclick="moveLine(${idx}, -1)">▲</button>
+      <button type="button" class="line-btn" title="下へ移動" onclick="moveLine(${idx}, 1)">▼</button>
+      <button type="button" class="line-btn" title="この行を削除" onclick="removeLine(${idx})">✖</button>
+    `;
+    container.appendChild(row);
+  });
+
+  updateFinalOutput();
+}
+
+function updateLine(idx, val) {
+  macroLines[idx] = val;
+  updateFinalOutput();
+}
+
+function moveLine(idx, dir) {
+  const newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= macroLines.length) return;
+  const temp = macroLines[idx];
+  macroLines[idx] = macroLines[newIdx];
+  macroLines[newIdx] = temp;
+  renderLines();
+}
+
+function removeLine(idx) {
+  macroLines.splice(idx, 1);
+  renderLines();
+}
+
+function addNewLine() {
+  if (macroLines.length >= 15) {
+    alert("FF14のマクロ制限は最大15行です。");
+    return;
+  }
+  macroLines.push("");
+  renderLines();
+}
+
+function clearAllLines() {
+  if (confirm("入力中のマクロをすべて消去しますか？")) {
+    macroLines = [];
+    renderLines();
+  }
+}
+
+function insertCommonHeader() {
+  if (!macroLines.some(l => l.startsWith("/merror"))) {
+    macroLines.splice(1, 0, "/merror off");
+    renderLines();
+  }
+}
+
+function updateFinalOutput() {
+  const text = macroLines.join("\n");
+  document.getElementById("final-macro-text").value = text;
+
+  const count = macroLines.length;
+  document.getElementById("stat-line-count").textContent = count;
+  document.getElementById("stat-char-count").textContent = text.length;
+
+  const warnEl = document.getElementById("stat-line-warning");
+  if (count > 15) {
+    warnEl.style.display = "inline";
+  } else {
+    warnEl.style.display = "none";
+  }
+}
+
+function copyFinalMacro() {
+  const text = document.getElementById("final-macro-text").value;
+  if (!text.trim()) {
+    alert("マクロ内容が空です。");
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    alert("マクロをクリップボードにコピーしました！\nゲーム内のマクロ管理画面（Ctrl+V）ですぐに使えます。");
+  }).catch(() => {
+    alert("コピーに失敗しました。枠内から手動でコピーしてください。");
+  });
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  renderIconPicker();
+  renderCommandList();
+  renderLines();
+});
+</script>
+</body>
+</html>
+

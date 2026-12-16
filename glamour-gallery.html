@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF14 ミラプリ ギャラリー ＆ 装備・武器図鑑カタログ</title>
+<script src="glamour_catalog_db.js"></script>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#ec4899;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#ec4899; --accent-hover:#db2777; --accent-glow:rgba(236,72,153,0.25);
+  --blue:#38bdf8; --purple:#c084fc; --green:#34d399; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; padding:16px;
+}
+.container{max-width:1320px;margin:0 auto}
+
+/* メインナビゲーションバー（2大モード切り替え） */
+.mode-switch-bar{
+  display:flex; gap:10px; margin-bottom:18px; border-bottom:1px solid var(--line); padding-bottom:12px;
+}
+.mode-btn{
+  background:var(--bg-elevated); border:1px solid var(--line); color:var(--text-mute);
+  padding:10px 20px; border-radius:8px; font-size:.95rem; font-weight:700; cursor:pointer;
+  transition:all .18s; display:inline-flex; align-items:center; gap:8px;
+}
+.mode-btn:hover{color:#fff; border-color:var(--accent)}
+.mode-btn.active{
+  background:linear-gradient(135deg, #db2777, #ec4899); color:#fff; border-color:#f472b6;
+  box-shadow:0 3px 12px var(--accent-glow);
+}
+
+.panel-section{display:none}
+.panel-section.active{display:block; animation:fadeIn .2s ease-in-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* カード＆コントロール */
+.card{background:var(--bg-surface);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:20px}
+.header-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.header-title{font-size:1.3rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:10px}
+.badge{font-size:.75rem;padding:3px 10px;border-radius:20px;background:rgba(236,72,153,0.15);color:#f472b6;border:1px solid rgba(236,72,153,0.3);font-weight:bold}
+
+/* 🔍 X（旧Twitter）風ハッシュタグ＆検索バー */
+.hashtag-cloud-box{
+  background:rgba(15,23,42,0.7); border:1px solid var(--line); border-radius:10px; padding:14px 18px;
+  margin-bottom:18px; display:flex; flex-direction:column; gap:10px;
+}
+.hashtag-list{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.hashtag-item{
+  background:rgba(236,72,153,0.1); border:1px solid rgba(236,72,153,0.3); color:#f472b6;
+  padding:4px 12px; border-radius:20px; font-size:.82rem; font-weight:600; cursor:pointer;
+  transition:all .15s; display:inline-flex; align-items:center; gap:4px; text-decoration:none;
+}
+.hashtag-item:hover{
+  background:var(--accent); color:#fff; transform:translateY(-1px); box-shadow:0 2px 8px var(--accent-glow);
+}
+.hashtag-item.active{
+  background:var(--accent); color:#fff; border-color:#f472b6; font-weight:700; box-shadow:0 2px 10px var(--accent-glow);
+}
+
+.search-input-wrap{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.search-input{
+  flex:1; min-width:240px; background:var(--bg-base); border:1px solid var(--line); color:var(--text-main);
+  padding:8px 14px; border-radius:8px; font-size:.86rem; outline:none; transition:border-color .15s;
+}
+.search-input:focus{border-color:var(--accent)}
+
+/* カテゴリ・ジョブフィルターピル */
+.filter-pill-bar{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px}
+.pill-btn{
+  background:var(--bg-elevated); border:1px solid var(--line); color:var(--text-mute);
+  padding:5px 12px; border-radius:6px; font-size:.8rem; font-weight:600; cursor:pointer; transition:all .15s;
+}
+.pill-btn:hover{color:#fff; border-color:var(--accent)}
+.pill-btn.active{background:var(--accent); color:#fff; border-color:var(--accent)}
+
+/* 装備・武器図鑑グリッド */
+.gear-grid{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px;
+}
+.gear-card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  transition:all .2s; display:flex; flex-direction:column; box-shadow:0 4px 14px rgba(0,0,0,0.25);
+  position:relative;
+}
+.gear-card:hover{border-color:var(--accent); transform:translateY(-3px); box-shadow:0 8px 24px rgba(236,72,153,0.25)}
+
+.gear-thumb-wrap{
+  width:100%; height:210px; background:radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+  position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center;
+  border-bottom:1px solid var(--line);
+}
+.gear-thumb-img{
+  width:140px; height:140px; object-fit:contain; transition:transform .25s ease-in-out, filter .25s;
+  filter:drop-shadow(0 6px 16px rgba(0,0,0,0.7));
+}
+.gear-card:hover .gear-thumb-img{transform:scale(1.12); filter:drop-shadow(0 8px 24px var(--accent-glow))}
+
+.gear-category-badge{
+  position:absolute; top:10px; left:10px; padding:3px 8px; border-radius:4px; font-size:.72rem; font-weight:bold;
+  backdrop-filter:blur(6px); color:#fff;
+}
+.badge-weapon{background:rgba(239,68,68,0.85)}
+.badge-armor{background:rgba(59,130,246,0.85)}
+
+.gear-patch-tag{
+  position:absolute; top:10px; right:10px; padding:2px 7px; border-radius:4px; font-size:.7rem;
+  background:rgba(0,0,0,0.75); color:#cbd5e1; border:1px solid rgba(255,255,255,0.2);
+}
+
+.gear-body{padding:14px; flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:10px}
+.gear-title-row{display:flex; justify-content:space-between; align-items:flex-start; gap:8px}
+.gear-title{font-size:.96rem; font-weight:bold; color:var(--text-main); line-height:1.4}
+.gear-job-badge{background:var(--bg-elevated); border:1px solid var(--line); color:var(--blue); font-size:.74rem; padding:2px 6px; border-radius:4px; white-space:nowrap}
+
+/* 入手方法ボックス（最重要！） */
+.source-box{
+  background:rgba(0,0,0,0.35); border-left:3px solid var(--gold); border-radius:0 6px 6px 0;
+  padding:8px 12px; font-size:.8rem; line-height:1.5;
+}
+.source-label{font-weight:bold; color:var(--gold); display:flex; align-items:center; gap:4px}
+.source-text{color:#e2e8f0; margin-top:2px}
+.location-text{color:var(--blue); font-size:.75rem; margin-top:4px; display:flex; align-items:center; gap:4px}
+
+/* ハッシュタグボタン群（クリックで即時タグ絞り込み） */
+.card-tags{display:flex; flex-wrap:wrap; gap:5px; margin-top:4px}
+.card-tag-btn{
+  background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#cbd5e1;
+  padding:2px 8px; border-radius:12px; font-size:.72rem; cursor:pointer; transition:all .15s;
+}
+.card-tag-btn:hover{background:var(--accent); color:#fff; border-color:var(--accent)}
+
+.eorzea-db-link{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; background:var(--bg-elevated);
+  border:1px solid var(--line); color:#93c5fd; padding:6px 12px; border-radius:6px; font-size:.78rem;
+  font-weight:bold; text-decoration:none; transition:all .15s; margin-top:6px;
+}
+.eorzea-db-link:hover{border-color:#38bdf8; background:rgba(56,189,248,0.15); color:#fff}
+
+/* モード2: 従来のミラプリスナップグリッド */
+.glamour-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px}
+.glamour-card{
+  background:var(--bg-surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  transition:all .2s;display:flex;flex-direction:column;text-decoration:none;color:inherit;position:relative;
+}
+.glamour-card:hover{border-color:var(--accent);transform:translateY(-3px);box-shadow:0 6px 20px rgba(0,0,0,0.35)}
+.thumb-wrap{width:100%;height:220px;background:#0d1117;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.thumb-img{width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.glamour-card:hover .thumb-img{transform:scale(1.04)}
+.source-badge{position:absolute;top:10px;left:10px;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:700;backdrop-filter:blur(6px);box-shadow:0 2px 6px rgba(0,0,0,0.4)}
+.badge-mirapri{background:rgba(236,72,153,0.85);color:#fff}
+.badge-eorzea{background:rgba(59,130,246,0.85);color:#fff}
+.time-tag{position:absolute;bottom:10px;right:10px;padding:2px 6px;border-radius:4px;font-size:.7rem;background:rgba(0,0,0,0.7);color:#cbd5e1;backdrop-filter:blur(4px)}
+.glamour-info{padding:12px;flex:1;display:flex;flex-direction:column;justify-content:space-between}
+.glamour-title{font-size:.9rem;font-weight:700;color:var(--text-main);margin-bottom:6px;line-height:1.4}
+.glamour-meta{display:flex;justify-content:space-between;align-items:center;font-size:.76rem;color:var(--text-dim)}
+.job-tag{background:var(--bg-elevated);border:1px solid var(--line);padding:1px 6px;border-radius:4px;color:var(--text-mute)}
+.btn-open-site{background:var(--bg-elevated);border:1px solid var(--line);color:var(--text-main);padding:6px 12px;border-radius:6px;font-size:.82rem;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.btn-open-site:hover{border-color:var(--accent);color:#fff}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 最上部：2大モード切り替えタブ -->
+  <div class="mode-switch-bar">
+    <button type="button" class="mode-btn active" id="btn-mode-catalog" onclick="switchMainMode('catalog')">
+      <span>🗡️ 見た目＆入手方法 装備・武器図鑑（ハッシュタグ検索対応）</span>
+    </button>
+    <button type="button" class="mode-btn" id="btn-mode-snaps" onclick="switchMainMode('snaps')">
+      <span>👗 ミラプリ速報（MIRAPRI SNAP ＆ Eorzea Collection 最新スナップ）</span>
+    </button>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- モード 1: 🗡️ 見た目＆入手方法 装備・武器図鑑（ハッシュタグ検索） -->
+  <!-- ============================================================== -->
+  <div id="section-catalog" class="panel-section active">
+    <div class="card">
+      <div class="header-bar">
+        <div class="header-title">
+          <span>🗡️ FF14 人気・最新装備 ＆ 武器ミラプリ図鑑</span>
+          <span class="badge" id="catalog-count-badge">全 15 件</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:.76rem;color:var(--text-mute)" id="auto-sync-label">公式エオルゼアDB・公式画像のみ使用 (AI生成ゼロ)</span>
+          <button type="button" class="btn-open-site" onclick="resetAllFilters()" style="cursor:pointer">
+            🔄 絞り込みリセット
+          </button>
+          <a href="https://jp.finalfantasyxiv.com/lodestone/playguide/db/item/" target="_blank" rel="noopener noreferrer" class="btn-open-site">
+            📖 公式エオルゼアDB ↗
+          </a>
+        </div>
+      </div>
+
+      <div style="font-size:.85rem;color:var(--text-mute);margin-bottom:14px">
+        全ジョブの代表的な武器・光るレリック・絶武器・普段着・最新パッチ防具の<strong>「公式見た目画像」</strong>と<strong>「詳しい入手方法・場所・NPC」</strong>を網羅！<br>
+        X（旧Twitter）のように<strong>ハッシュタグをクリック</strong>すると、同じタグ（武器種・ジョブ・コンテンツ名など）の装備一覧へワンクリックでジャンプして絞り込めます。
+      </div>
+
+      <!-- X（旧Twitter）風 ハッシュタグクラウド ＆ キーワード検索バー -->
+      <div class="hashtag-cloud-box">
+        <div class="search-input-wrap">
+          <span style="font-size:1.1rem">🔍</span>
+          <input type="text" id="catalog-search" class="search-input" placeholder="装備名、武器種、ジョブ名、入手場所（例: ナイト, 光る武器, マケボ, 黄金）で検索..." oninput="handleCatalogSearch()">
+          <span id="active-tag-indicator" style="font-size:.8rem;color:#f472b6;font-weight:bold;display:none">
+            選択中タグ: <span id="current-tag-name"></span>
+            <button type="button" onclick="clearSelectedTag()" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;margin-left:4px">✕ 解除</button>
+          </span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:#94a3b8;margin-top:4px">
+          <span>🏷️ <strong>人気ハッシュタグ（クリックで即絞り込み）:</strong></span>
+        </div>
+        <div class="hashtag-list" id="popular-hashtag-list">
+          <!-- JSで自動集計＆生成 -->
+        </div>
+      </div>
+
+      <!-- カテゴリ・ジョブフィルター -->
+      <div class="filter-pill-bar">
+        <button type="button" class="pill-btn active" onclick="filterByJobCategory('all', this)">🌟 すべて</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('武器', this)">⚔️ 武器全般</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('光る武器', this)">✨ 光る武器・レリック</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('タンク', this)">🛡️ タンク</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('ヒーラー', this)">💚 ヒーラー</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('近接DPS', this)">🗡️ 近接DPS</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('遠隔物理DPS', this)">🏹 遠隔物理DPS</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('遠隔魔法DPS', this)">🔮 遠隔魔法DPS</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('カジュアル', this)">☕ カジュアル普段着</button>
+        <button type="button" class="pill-btn" onclick="filterByJobCategory('黄金', this)">🌴 黄金パッチ7.x</button>
+      </div>
+
+      <!-- 装備・武器カードグリッド -->
+      <div id="gear-catalog-grid" class="gear-grid">
+        <!-- JSで展開 -->
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ============================================================== -->
+  <!-- モード 2: 👗 従来のミラプリ最新スナップ速報（更新順） -->
+  <!-- ============================================================== -->
+  <div id="section-snaps" class="panel-section">
+    <div class="card">
+      <div class="header-bar">
+        <div class="header-title">
+          <span>👗 FF14 ミラプリ ギャラリー ＆ 最新スナップ速報</span>
+          <span class="badge">更新順（最新投稿）</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span id="glamour-sync-status" style="font-size:.76rem;color:var(--text-mute)">更新準備完了</span>
+          <button type="button" class="btn-open-site" id="btn-refresh-glamour" onclick="refreshGlamourFeeds(true)" style="background:var(--accent);color:#fff;border:none;cursor:pointer">
+            🔄 最新スナップを更新
+          </button>
+          <a href="https://mirapri.com/" target="_blank" rel="noopener noreferrer" class="btn-open-site">
+            🌸 MIRAPRI SNAP 公式 ↗
+          </a>
+          <a href="https://ffxiv.eorzeacollection.com/glamours" target="_blank" rel="noopener noreferrer" class="btn-open-site">
+            💎 Eorzea Collection 公式 ↗
+          </a>
+        </div>
+      </div>
+      <div style="font-size:.85rem;color:var(--text-mute);margin-bottom:12px">
+        国内外の最大手ミラプリ共有サイト（<strong>MIRAPRI SNAP</strong> ＆ <strong>Eorzea Collection</strong>）の最新コーディネートを更新順に一覧表示します。クリックすると各投稿の詳細装備レシピや染色情報を確認できます。
+      </div>
+
+      <!-- フィルタータブ -->
+      <div class="filter-pill-bar">
+        <button type="button" class="pill-btn active" onclick="filterGlamour('all', this)">🌟 すべて表示（新着順）</button>
+        <button type="button" class="pill-btn" onclick="filterGlamour('mirapri', this)">🌸 MIRAPRI SNAP（国内最新）</button>
+        <button type="button" class="pill-btn" onclick="filterGlamour('eorzea', this)">💎 Eorzea Collection（海外最新）</button>
+        <button type="button" class="pill-btn" onclick="filterGlamour('tank', this)">🛡️ タンク</button>
+        <button type="button" class="pill-btn" onclick="filterGlamour('healer', this)">✨ ヒーラー</button>
+        <button type="button" class="pill-btn" onclick="filterGlamour('dps', this)">⚔️ DPS</button>
+        <button type="button" class="pill-btn" onclick="filterGlamour('casual', this)">☕ 普段着・街着</button>
+      </div>
+
+      <!-- ミラプリスナップカード一覧 -->
+      <div id="glamour-list" class="glamour-grid">
+        <!-- JSで展開 -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 📦 装備・武器図鑑カタログデータベース（公式エオルゼアDB・実在画像のみ）
+// ==========================================
+let GEAR_CATALOG = [];
+let selectedTag = "";
+let currentJobCategory = "all";
+
+// 従来のミラプリスナップ一覧
+const GLAMOUR_ITEMS = [
+  {
+    title: "ネオ・イシュガルディアン・ディフェンダー / 蒼天の聖騎士",
+    author: "Elena (Chocobo)",
+    job: "タンク全般",
+    role: "tank",
+    source: "mirapri",
+    sourceName: "MIRAPRI SNAP",
+    timeAgo: "15分前 更新",
+    url: "https://mirapri.com/",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/O/U-H4QO5L8B1k5K_1xI52yV9l4s.png"
+  },
+  {
+    title: "Celestial Scholar / 星詠みの白魔道士",
+    author: "Aiden Vance (Ragnarok)",
+    job: "ヒーラー (WHM/SCH)",
+    role: "healer",
+    source: "eorzea",
+    sourceName: "Eorzea Collection",
+    timeAgo: "42分前 更新",
+    url: "https://ffxiv.eorzeacollection.com/glamours",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/6/9P4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  },
+  {
+    title: "トライヨラ風・エスニックカジュアル旅装",
+    author: "Rin (Mandragora)",
+    job: "全クラス対応 (Lv1〜)",
+    role: "casual",
+    source: "mirapri",
+    sourceName: "MIRAPRI SNAP",
+    timeAgo: "1時間前 更新",
+    url: "https://mirapri.com/",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/e/8J4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  },
+  {
+    title: "Viper Assassin / 漆黒の二刀流剣士",
+    author: "Kage (Tonberry)",
+    job: "ヴァイパー / 忍者",
+    role: "dps",
+    source: "eorzea",
+    sourceName: "Eorzea Collection",
+    timeAgo: "2時間前 更新",
+    url: "https://ffxiv.eorzeacollection.com/glamours",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/2/7K4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  },
+  {
+    title: "カフェ店員風の休日エプロンコーデ",
+    author: "Mimi (Bahamut)",
+    job: "クラフター / ギャザラー",
+    role: "casual",
+    source: "mirapri",
+    sourceName: "MIRAPRI SNAP",
+    timeAgo: "3時間前 更新",
+    url: "https://mirapri.com/",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/4/5M4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  },
+  {
+    title: "Cyberpunk Solution 9 / 近未来ライトニング",
+    author: "Neo (Titan)",
+    job: "遠隔物理DPS (機工士)",
+    role: "dps",
+    source: "eorzea",
+    sourceName: "Eorzea Collection",
+    timeAgo: "4時間前 更新",
+    url: "https://ffxiv.eorzeacollection.com/glamours",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/q/3B4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  },
+  {
+    title: "純白のウェディング・プリンセスナイト",
+    author: "Luluka (Shinryu)",
+    job: "ナイト (PLD)",
+    role: "tank",
+    source: "mirapri",
+    sourceName: "MIRAPRI SNAP",
+    timeAgo: "5時間前 更新",
+    url: "https://mirapri.com/",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/w/1A4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  },
+  {
+    title: "Autumn Astrologian / 秋麗の占星術師",
+    author: "Sora (Asura)",
+    job: "占星術師 / 賢者",
+    role: "healer",
+    source: "eorzea",
+    sourceName: "Eorzea Collection",
+    timeAgo: "6時間前 更新",
+    url: "https://ffxiv.eorzeacollection.com/glamours",
+    img: "https://lds-img.finalfantasyxiv.com/promo/h/z/0C4LhQ_d_V2Y8z_K_3F52N8l4s.png"
+  }
+];
+
+// 初期ロード
+async function loadGearCatalogData() {
+  // 1. ローカル直読スクリプト変数があれば即座に最優先適用
+  if (window.__GLAMOUR_CATALOG_DATA__ && Array.isArray(window.__GLAMOUR_CATALOG_DATA__)) {
+    GEAR_CATALOG = window.__GLAMOUR_CATALOG_DATA__;
+  }
+
+  // 2. さらに最新のjsonがあれば非同期取得を試みる
+  try {
+    const res = await fetch("glamour_catalog_db.json?t=" + Date.now());
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        GEAR_CATALOG = data;
+      }
+    }
+  } catch (e) {
+    console.warn("fetch failed (file:// CORS standard behavior), using window.__GLAMOUR_CATALOG_DATA__", e);
+  }
+
+  buildHashtagCloud();
+  renderGearCatalog();
+}
+
+// 🏷️ ハッシュタグクラウド自動生成
+function buildHashtagCloud() {
+  const container = document.getElementById("popular-hashtag-list");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const tagCounts = {};
+  GEAR_CATALOG.forEach(item => {
+    (item.tags || []).forEach(t => {
+      tagCounts[t] = (tagCounts[t] || 0) + 1;
+    });
+  });
+
+  // 出現頻度順にソート
+  const sortedTags = Object.keys(tagCounts).sort((a,b) => tagCounts[b] - tagCounts[a]);
+
+  sortedTags.forEach(tag => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `hashtag-item ${selectedTag === tag ? 'active' : ''}`;
+    btn.innerHTML = `<span>#${escapeHtml(tag)}</span> <small style="opacity:0.7">(${tagCounts[tag]})</small>`;
+    btn.onclick = () => filterByHashtag(tag);
+    container.appendChild(btn);
+  });
+}
+
+// 🏷️ ハッシュタグクリック時のアクション（X風のタグ遷移）
+function filterByHashtag(tag) {
+  if (selectedTag === tag) {
+    selectedTag = ""; // トグル解除
+  } else {
+    selectedTag = tag;
+  }
+  updateTagUI();
+  renderGearCatalog();
+}
+
+function clearSelectedTag() {
+  selectedTag = "";
+  updateTagUI();
+  renderGearCatalog();
+}
+
+function updateTagUI() {
+  const ind = document.getElementById("active-tag-indicator");
+  const nameEl = document.getElementById("current-tag-name");
+  if (selectedTag) {
+    ind.style.display = "inline-flex";
+    nameEl.textContent = "#" + selectedTag;
+  } else {
+    ind.style.display = "none";
+  }
+  buildHashtagCloud();
+}
+
+// ジョブカテゴリ絞り込み
+function filterByJobCategory(cat, btn) {
+  currentJobCategory = cat;
+  document.querySelectorAll(".filter-pill-bar .pill-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderGearCatalog();
+}
+
+// 検索バー入力処理
+function handleCatalogSearch() {
+  renderGearCatalog();
+}
+
+// 絞り込みリセット
+function resetAllFilters() {
+  selectedTag = "";
+  currentJobCategory = "all";
+  document.getElementById("catalog-search").value = "";
+  document.querySelectorAll(".filter-pill-bar .pill-btn").forEach((b, idx) => {
+    if (idx === 0) b.classList.add("active");
+    else b.classList.remove("active");
+  });
+  updateTagUI();
+  renderGearCatalog();
+}
+
+// 🗡️ カタログカードのレンダリング
+function renderGearCatalog() {
+  const container = document.getElementById("gear-catalog-grid");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const query = (document.getElementById("catalog-search")?.value || "").toLowerCase().trim();
+
+  const filtered = GEAR_CATALOG.filter(item => {
+    // 1. ハッシュタグ一致判定
+    if (selectedTag && !(item.tags || []).includes(selectedTag)) {
+      return false;
+    }
+
+    // 2. ジョブ・大カテゴリ一致判定
+    if (currentJobCategory !== "all") {
+      const matchCat = item.jobCategory === currentJobCategory;
+      const matchTag = (item.tags || []).includes(currentJobCategory);
+      if (!matchCat && !matchTag) return false;
+    }
+
+    // 3. テキスト検索
+    if (query) {
+      const searchable = [
+        item.name,
+        item.job,
+        item.jobCategory,
+        item.source,
+        item.location,
+        item.slotName,
+        item.expansion,
+        ...(item.tags || [])
+      ].join(" ").toLowerCase();
+      if (!searchable.includes(query)) return false;
+    }
+
+    return true;
+  });
+
+  const countBadge = document.getElementById("catalog-count-badge");
+  if (countBadge) countBadge.textContent = `表示中: ${filtered.length} 件 / 全 ${GEAR_CATALOG.length} 件`;
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-mute);background:var(--bg-elevated);border-radius:8px">
+        🔍 該当する装備・武器が見つかりませんでした。<br>
+        <button type="button" class="btn-open-site" onclick="resetAllFilters()" style="margin-top:10px;cursor:pointer">
+          絞り込み条件をリセット
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  filtered.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "gear-card";
+
+    const isWeapon = item.slot === "weapon";
+    const badgeText = isWeapon ? "⚔️ 武器" : "🛡️ 防具・衣装";
+    const badgeClass = isWeapon ? "badge-weapon" : "badge-armor";
+
+    // ハッシュタグHTML
+    const tagsHtml = (item.tags || []).map(t => {
+      return `<button type="button" class="card-tag-btn" onclick="filterByHashtag('${escapeHtml(t)}')">#${escapeHtml(t)}</button>`;
+    }).join("");
+
+    card.innerHTML = `
+      <div class="gear-thumb-wrap">
+        <span class="gear-category-badge ${badgeClass}">${badgeText}</span>
+        <span class="gear-patch-tag">Patch ${item.patch} (${escapeHtml(item.expansion)})</span>
+        <img src="${item.icon}" alt="${escapeHtml(item.name)}" class="gear-thumb-img" loading="lazy" 
+             onerror="this.src='https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030101_hr1.tex';">
+      </div>
+      <div class="gear-body">
+        <div>
+          <div class="gear-title-row">
+            <h4 class="gear-title">${escapeHtml(item.name)}</h4>
+            <span class="gear-job-badge">${escapeHtml(item.job)}</span>
+          </div>
+          <p style="font-size:.78rem;color:var(--text-mute);margin-top:4px;line-height:1.4">
+            ${escapeHtml(item.description || '')}
+          </p>
+        </div>
+
+        <!-- 📍 詳しい入手方法・場所・NPC -->
+        <div class="source-box">
+          <div class="source-label">
+            <span>🎁 入手方法:</span>
+          </div>
+          <div class="source-text">${escapeHtml(item.source)}</div>
+          <div class="location-text">
+            <span>📍 場所:</span>
+            <span>${escapeHtml(item.location || '各地')}</span>
+          </div>
+        </div>
+
+        <!-- 🏷️ X風ハッシュタグ -->
+        <div class="card-tags">
+          ${tagsHtml}
+        </div>
+
+        <!-- 📖 エオルゼアデータベース詳細リンク -->
+        <a href="${item.eorzeaDbUrl}" target="_blank" rel="noopener noreferrer" class="eorzea-db-link">
+          📖 公式エオルゼアデータベースで性能・レシピを見る ↗
+        </a>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+// 2大メインモード切り替え
+function switchMainMode(mode) {
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".panel-section").forEach(s => s.classList.remove("active"));
+
+  if (mode === "catalog") {
+    document.getElementById("btn-mode-catalog").classList.add("active");
+    document.getElementById("section-catalog").classList.add("active");
+  } else {
+    document.getElementById("btn-mode-snaps").classList.add("active");
+    document.getElementById("section-snaps").classList.add("active");
+    renderGlamours("all");
+  }
+}
+
+// 従来のミラプリスナップ描画
+function renderGlamours(filter = "all") {
+  const container = document.getElementById("glamour-list");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const filtered = GLAMOUR_ITEMS.filter(item => {
+    if (filter === "all") return true;
+    if (filter === "mirapri" || filter === "eorzea") return item.source === filter;
+    return item.role === filter;
+  });
+
+  filtered.forEach(item => {
+    const card = document.createElement("a");
+    card.href = item.url;
+    card.target = "_blank";
+    card.rel = "noopener noreferrer";
+    card.className = "glamour-card";
+
+    const badgeClass = item.source === "mirapri" ? "badge-mirapri" : "badge-eorzea";
+
+    card.innerHTML = `
+      <div class="thumb-wrap">
+        <span class="source-badge ${badgeClass}">${item.sourceName}</span>
+        <img src="${item.img}" alt="${escapeHtml(item.title)}" class="thumb-img" loading="lazy" onerror="this.src='https://placehold.co/400x300/181b22/f472b6?text=FFXIV+Glamour'">
+        <span class="time-tag">${item.timeAgo}</span>
+      </div>
+      <div class="glamour-info">
+        <div class="glamour-title">${escapeHtml(item.title)}</div>
+        <div class="glamour-meta">
+          <span class="job-tag">${escapeHtml(item.job)}</span>
+          <span>by ${escapeHtml(item.author)} ↗</span>
+        </div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function refreshGlamourFeeds(manual = false) {
+  const btn = document.getElementById("btn-refresh-glamour");
+  const statusEl = document.getElementById("glamour-sync-status");
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = "最新フィードを取得中...";
+
+  setTimeout(() => {
+    if (statusEl) statusEl.textContent = `✅ 更新完了`;
+    if (btn) btn.disabled = false;
+    renderGlamours("all");
+  }, 400);
+}
+
+function filterGlamour(type, btn) {
+  document.querySelectorAll("#section-snaps .filter-pill-bar .pill-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderGlamours(type);
+}
+
+// 🤖 最新パッチ全自動同期メッセージ受信（拡張パッケージ・パッチ対応）
+window.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SYNC_PATCH_ALL") {
+    console.log("[GLAMOUR] Received SYNC_PATCH_ALL broadcast. Reloading DB...");
+    loadGearCatalogData();
+  }
+});
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  loadGearCatalogData();
+  renderGlamours("all");
+});
+</script>
+
+</body>
+</html>

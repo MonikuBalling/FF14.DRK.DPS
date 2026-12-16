@@ -1,0 +1,851 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>リテイナー掘り出し物相場一覧 ＆ 全サバ自動更新トラッカー | FF14</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base);
+  color:var(--text-main); font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; min-height:100vh; padding:20px 16px 80px;
+}
+.wrap{max-width:1240px;margin:0 auto}
+
+header{
+  margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+h1{color:var(--text-main); font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:8px}
+.nav-links{display:flex; gap:8px; flex-wrap:wrap}
+.nav-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:6px 14px; border-radius:6px; text-decoration:none; font-size:.82rem; font-weight:600;
+  display:inline-flex; align-items:center; gap:6px; transition:all .15s;
+}
+.nav-btn:hover{background:var(--bg-elevated); border-color:var(--accent); color:var(--text-main)}
+
+/* コントロールバー */
+.ctl-bar{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:14px 18px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+  margin-bottom:16px; box-shadow:0 4px 20px rgba(0,0,0,0.25);
+}
+.ctl-group{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.ctl-group label{font-size:.82rem; color:var(--text-mute); font-weight:600}
+select, input{
+  background:var(--bg-base); border:1px solid var(--line); color:var(--text-main); border-radius:6px;
+  padding:6px 12px; font-size:.85rem; outline:none;
+}
+select:focus, input:focus{border-color:var(--line-focus)}
+
+button.action-btn{
+  background:var(--accent); color:#ffffff; border:none; padding:7px 16px; border-radius:6px;
+  font-size:.84rem; font-weight:700; cursor:pointer; transition:all .15s;
+  display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 8px var(--accent-glow);
+}
+button.action-btn:hover{background:var(--accent-hover)}
+button.action-btn:disabled{opacity:.5; cursor:wait}
+
+/* カテゴリタグ */
+.tag-filters{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px}
+.tag-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:5px 12px; border-radius:6px; font-size:.78rem; font-weight:600; cursor:pointer;
+  transition:all .15s;
+}
+.tag-btn:hover{color:var(--text-main); border-color:var(--accent)}
+.tag-btn.active{background:var(--accent); color:#ffffff; border-color:var(--accent)}
+
+/* テーブル */
+.table-panel{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; overflow:hidden;
+  box-shadow:0 4px 20px rgba(0,0,0,0.25); width:100%;
+}
+table{width:100%; border-collapse:collapse; font-size:.82rem; font-variant-numeric:tabular-nums; table-layout:auto}
+th{
+  background:var(--bg-elevated); color:var(--text-mute); font-weight:600; text-align:right;
+  padding:8px 8px; border-bottom:1px solid var(--line); font-size:.76rem;
+  user-select:none; cursor:pointer; transition:color .15s; white-space:nowrap;
+}
+th:hover{color:var(--text-main); background:rgba(255,255,255,0.04)}
+th.active-sort{color:var(--accent); font-weight:700}
+th.active-sort::after{margin-left:4px; font-size:.72rem}
+th.sort-asc::after{content:" ▲"}
+th.sort-desc::after{content:" ▼"}
+th:first-child, td:first-child{text-align:left}
+th:nth-child(2), td:nth-child(2){text-align:left}
+td{
+  padding:8px 8px; border-bottom:1px solid var(--line); color:var(--text-main);
+  transition:background .15s; white-space:nowrap;
+}
+tr:hover td{background:rgba(255,255,255,0.02)}
+
+.badge-rarity{
+  font-size:.7rem; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;
+}
+.badge-god{background:rgba(251,191,36,0.15); color:#fbbf24; border:1px solid rgba(251,191,36,0.4)}
+.badge-ultra{background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.4)}
+.badge-high{background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.4)}
+.badge-mid{background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.4)}
+
+.price-hi{color:#34d399; font-weight:700; font-size:.95rem}
+.world-pill{
+  background:var(--bg-base); border:1px solid var(--line); border-radius:4px; padding:2px 6px;
+  font-size:.72rem; color:var(--text-mute); display:inline-block;
+}
+
+/* 自動更新ステータスバナー */
+.sync-banner{
+  font-size:.78rem; color:var(--text-mute); display:flex; align-items:center; gap:8px;
+}
+.pulse-dot{
+  width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;
+  box-shadow:0 0 8px #10b981; animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🎒 リテイナー掘り出し物相場一覧 ＆ 全サバ自動更新トラッカー</h1>
+      <p style="color:var(--text-mute);font-size:.84rem;margin-top:2px">
+        ほりだしもの依頼で持ち帰る超高額レアアイテム（染料・おしゃれ装備・宝箱家具）の全32ワールド相場をUniversalisからリアルタイム取得＆自動監視！
+      </p>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="nav-btn">🏰 ロドスト統合ブラウザへ ↗</a>
+      <a href="ff14-market.html" class="nav-btn">🔍 市場サーチへ ↗</a>
+      <a href="kinsaku-ranking.html" class="nav-btn">🏆 金策ランキングへ ↗</a>
+    </div>
+  </header>
+
+  <!-- コントロールバー -->
+  <div class="ctl-bar">
+    <div class="ctl-group">
+      <label>自サーバー (優先比較):</label>
+      <select id="sel-world" onchange="changeHomeWorld(this.value)">
+        <optgroup label="Gaia">
+          <option value="Mandragora" selected>Mandragora</option>
+          <option value="Alexander">Alexander</option>
+          <option value="Bahamut">Bahamut</option>
+          <option value="Durandal">Durandal</option>
+          <option value="Fenrir">Fenrir</option>
+          <option value="Ifrit">Ifrit</option>
+          <option value="Ridill">Ridill</option>
+          <option value="Tiamat">Tiamat</option>
+        </optgroup>
+        <optgroup label="Mana">
+          <option value="Chocobo">Chocobo</option>
+          <option value="Anima">Anima</option>
+          <option value="Asura">Asura</option>
+          <option value="Belias">Belias</option>
+          <option value="Hades">Hades</option>
+          <option value="Ixion">Ixion</option>
+          <option value="Masamune">Masamune</option>
+          <option value="Titan">Titan</option>
+        </optgroup>
+        <optgroup label="Elemental">
+          <option value="Carbuncle">Carbuncle</option>
+          <option value="Aegis">Aegis</option>
+          <option value="Atomos">Atomos</option>
+          <option value="Garuda">Garuda</option>
+          <option value="Gungnir">Gungnir</option>
+          <option value="Kujata">Kujata</option>
+          <option value="Ramuh">Ramuh</option>
+          <option value="Tonberry">Tonberry</option>
+          <option value="Typhon">Typhon</option>
+        </optgroup>
+        <optgroup label="Meteor">
+          <option value="Belias">Belias</option>
+          <option value="Mandragora">Mandragora</option>
+          <option value="Ramuh">Ramuh</option>
+          <option value="Shinryu">Shinryu</option>
+          <option value="Unicorn">Unicorn</option>
+          <option value="Valefor">Valefor</option>
+          <option value="Yojimbo">Yojimbo</option>
+          <option value="Zeromus">Zeromus</option>
+        </optgroup>
+      </select>
+
+      <label>自動更新間隔:</label>
+      <select id="sel-interval" onchange="resetAutoRefresh()">
+        <option value="0">手動更新のみ</option>
+        <option value="30000">30秒ごと</option>
+        <option value="60000" selected>1分ごと</option>
+        <option value="180000">3分ごと</option>
+      </select>
+
+      <!-- リテイナーレベル入力 -->
+      <label style="margin-left:8px">🎒 リテイナーの現在レベル:</label>
+      <select id="sel-retainer-level" onchange="updateRetainerLevelSim()" style="font-weight:700;color:var(--gold);border-color:rgba(251,191,36,0.5)">
+        <option value="100" selected>Lv 100（黄金・カンスト）</option>
+        <option value="90">Lv 90（暁月）</option>
+        <option value="80">Lv 80（漆黒）</option>
+        <option value="70">Lv 70（紅蓮）</option>
+        <option value="60">Lv 60（蒼天）</option>
+        <option value="50">Lv 50（新生）</option>
+      </select>
+    </div>
+
+    <div class="ctl-group">
+      <div class="sync-banner">
+        <span class="pulse-dot"></span>
+        <span id="sync-status">Universalis連動中（最終更新: 未取得）</span>
+      </div>
+      <button type="button" class="action-btn" id="btn-fetch" onclick="fetchRetainerPrices()">
+        🔄 今すぐ相場を更新
+      </button>
+    </div>
+  </div>
+
+  <!-- リテイナーレベル連動：持ち帰り装備＆軍票シミュレーター -->
+  <div style="background:var(--bg-surface);border:1px solid rgba(251,191,36,0.4);border-radius:8px;padding:16px 20px;margin-bottom:16px;box-shadow:0 4px 20px rgba(0,0,0,0.3)">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <h3 style="font-size:1rem;color:var(--gold);font-weight:700;display:flex;align-items:center;gap:8px">
+        <span>⚔️ リテイナーLv別：持ち帰り装備のIL帯 ＆ 獲得軍票（希少品調達）予測</span>
+      </h3>
+      <span style="font-size:.78rem;color:var(--text-mute)">※レベルを設定すると、拾ってくる装備の範囲と軍票換算レートが連動します</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;font-size:.84rem">
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🎯 拾ってくる主な装備のIL範囲</div>
+        <div id="sim-il-range" style="font-size:1.25rem;font-weight:700;color:var(--text-main);margin:4px 0">IL 660 〜 IL 700+</div>
+        <div id="sim-dungeon-name" style="color:var(--text-dim);font-size:.75rem">黄金ダンジョン・7.x新式装備帯</div>
+      </div>
+
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🎖️ 装備1個あたりの軍票（希少品調達）</div>
+        <div id="sim-gc-per-item" style="font-size:1.25rem;font-weight:700;color:#10b981;margin:4px 0">約 1,985 〜 2,050 軍票</div>
+        <div style="color:var(--text-dim);font-size:.75rem">納品1個でベンチャースクリップ約10枚分</div>
+      </div>
+
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🔄 ベンチャースクリップ自給効率</div>
+        <div id="sim-venture-recycle" style="font-size:1.25rem;font-weight:700;color:#38bdf8;margin:4px 0">永久ループ可能（自給率 1000%）</div>
+        <div style="color:var(--text-dim);font-size:.75rem">スクリップ2枚消費 ➔ 軍票で20枚還元</div>
+      </div>
+
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🎁 リテイナーの宝箱（カララント）</div>
+        <div id="sim-chest-status" style="font-size:1.25rem;font-weight:700;color:#fbbf24;margin:4px 0">排出あり（約 3.0%）</div>
+        <div id="sim-chest-tip" style="color:var(--text-dim);font-size:.75rem">ピュアホワイト・ジェットブラック対象</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ドロップ確率・検証データ統計インフォパネル -->
+  <div style="background:var(--bg-surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px;box-shadow:0 4px 20px rgba(0,0,0,0.25)">
+    <h3 style="font-size:.95rem;color:var(--text-main);font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+      📊 インターネット検証統計：ほりだしもの依頼の排出確率＆内訳データ（数千回試行統計）
+    </h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;font-size:.82rem">
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🎁 リテイナーの宝箱（Lv上限必須）</div>
+        <div style="font-size:1.3rem;font-weight:700;color:#fbbf24;margin:4px 0">約 3.0 % <span style="font-size:.75rem;font-weight:normal;color:var(--text-mute)">(約30回に1回)</span></div>
+        <div style="color:var(--text-dim);font-size:.72rem">中身はカララント×2 または 幻想薬[リテイナー]×1</div>
+      </div>
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🌟 超大当たり（ピュア白・黒・幻想薬）</div>
+        <div style="font-size:1.3rem;font-weight:700;color:#f87171;margin:4px 0">約 0.15 % <span style="font-size:.75rem;font-weight:normal;color:var(--text-mute)">(全体試行換算)</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- リテイナー探索・収集：レベル・IL・獲得力・技術力の影響完全ガイド -->
+  <div style="background:var(--bg-surface);border:1px solid rgba(56,189,248,0.35);border-radius:10px;padding:18px 22px;margin-bottom:20px;box-shadow:0 6px 24px rgba(0,0,0,0.35)">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:1px solid var(--line);padding-bottom:10px">
+      <div>
+        <h2 style="font-size:1.1rem;color:#38bdf8;font-weight:700;display:flex;align-items:center;gap:8px;margin:0">
+          <span>🎒 リテイナー探索・収集：レベル・IL・獲得力・技術力は何に影響する？【完全仕様ガイド】</span>
+        </h2>
+        <p style="color:var(--text-mute);font-size:.82rem;margin:4px 0 0 0">
+          「探索」や「調達」でリテイナーに装備させるべきステータスと、それぞれの依頼での具体的な影響・解放条件を徹底解説！
+        </p>
+      </div>
+      <span style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);border-radius:4px;padding:4px 10px;font-size:.75rem;font-weight:700">
+        パッチ7.x 黄金のレガシー完全対応
+      </span>
+    </div>
+
+    <!-- 3大依頼別の影響マトリクスカード -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:16px">
+      <!-- 1. 調達依頼（通常素材・1時間） -->
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span style="font-weight:700;color:var(--gold);font-size:.9rem;display:flex;align-items:center;gap:6px">
+            ⛏️ ① 調達依頼（1時間 / 素材指定）
+          </span>
+          <span style="font-size:.72rem;background:var(--bg-surface);padding:2px 6px;border-radius:4px;color:var(--text-dim)">スクリップ 1枚</span>
+        </div>
+        <p style="font-size:.78rem;color:var(--text-mute);margin:0 0 10px 0;line-height:1.4">
+          クラフター製作素材（原木・鉱石・魚・魔物肉等）をピンポイントで大量に集めさせる依頼です。
+        </p>
+        
+        <div style="font-size:.8rem;border-top:1px dashed var(--line);padding-top:8px">
+          <div style="margin-bottom:6px">
+            <span style="color:#f87171;font-weight:700">⚔️ 戦闘職（ファイター・ソーサラー）：</span>
+            <ul style="margin:4px 0 0 16px;padding:0;color:var(--text-main);line-height:1.45">
+              <li><strong>リテイナーレベル</strong>：指定できるモンスター素材（粗皮・腱・肉など）が解放されます。</li>
+              <li><strong>平均アイテムレベル (IL)</strong>：高いほど1回に持ち帰る<strong>個数が増加</strong>（通常最大15個、黄金最新素材もIL基準で最大個数化）。</li>
+            </ul>
+          </div>
+          <div>
+            <span style="color:#34d399;font-weight:700">🌾 ギャザラー（採掘・園芸・漁師）：</span>
+            <ul style="margin:4px 0 0 16px;padding:0;color:var(--text-main);line-height:1.45">
+              <li><strong>採集手帳の開放実績</strong>：<strong>プレイヤー本人が過去に1度でも自力採取したことがある品</strong>しか依頼に出せません。</li>
+              <li><strong>獲得力</strong>：アイテムごとの<strong>依頼可能条件</strong>。基準を満たさないと選択肢がグレーアウトします。</li>
+              <li><strong>技術力</strong>：持ち帰り個数にボーナスが発生。基準値を超えると<strong>持ち帰り数が最大（通常最大30〜50個等）</strong>に跳ね上がります。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. ほりだしもの依頼（ランダム・1時間） -->
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span style="font-weight:700;color:#38bdf8;font-size:.9rem;display:flex;align-items:center;gap:6px">
+            🎁 ② ほりだしもの依頼（1時間 / ランダム）
+          </span>
+          <span style="font-size:.72rem;background:var(--bg-surface);padding:2px 6px;border-radius:4px;color:var(--text-dim)">スクリップ 2枚</span>
+        </div>
+        <p style="font-size:.78rem;color:var(--text-mute);margin:0 0 10px 0;line-height:1.4">
+          家具・カララント・マケボ高額装備など何を持ち帰るかわからない一攫千金狙いの依頼です。
+        </p>
+        
+        <div style="font-size:.8rem;border-top:1px dashed var(--line);padding-top:8px">
+          <div style="margin-bottom:6px">
+            <span style="color:#f87171;font-weight:700">⚔️ 戦闘職：</span>
+            <ul style="margin:4px 0 0 16px;padding:0;color:var(--text-main);line-height:1.45">
+              <li><strong>リテイナーレベル</strong>：拾ってくるアイテムの<strong>テーブル範囲</strong>が決定（Lv100で「リテイナーの宝箱」や最新7.x装備が開放）。</li>
+              <li><strong>平均アイテムレベル (IL)</strong>：高いほど「良いもの（高レア装備・宝箱）」を持ち帰る<strong>確率（レア抽選枠）が有利</strong>になります。</li>
+            </ul>
+          </div>
+          <div>
+            <span style="color:#34d399;font-weight:700">🌾 ギャザラー：</span>
+            <ul style="margin:4px 0 0 16px;padding:0;color:var(--text-main);line-height:1.45">
+              <li><strong>リテイナーレベル</strong>：排出テーブルの上限を決定。</li>
+              <li><strong>獲得力</strong>：持ち帰れるアイテム候補の品質や高難度素材のアンロックに影響。</li>
+              <li><strong>技術力</strong>：<strong>レア枠（宝箱や高額アイテム）の持ち帰り率</strong>に寄与。ステータスが低すぎると低ランクの魚や石ばかりになります。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 探索依頼（18時間・長期放置） -->
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <span style="font-weight:700;color:#c084fc;font-size:.9rem;display:flex;align-items:center;gap:6px">
+            🗺️ ③ 探索依頼（18時間 / 平地・水脈・山岳等）
+          </span>
+          <span style="font-size:.72rem;background:var(--bg-surface);padding:2px 6px;border-radius:4px;color:var(--text-dim)">スクリップ 2枚</span>
+        </div>
+        <p style="font-size:.78rem;color:var(--text-mute);margin:0 0 10px 0;line-height:1.4">
+          ログアウト前や寝る前に出す長期依頼。限定ミニオンや特殊トークン（アラグ白金貨等）を持ち帰ります。
+        </p>
+        
+        <div style="font-size:.8rem;border-top:1px dashed var(--line);padding-top:8px">
+          <div style="margin-bottom:6px">
+            <span style="color:#f87171;font-weight:700">⚔️ 戦闘職（平地探索）：</span>
+            <ul style="margin:4px 0 0 16px;padding:0;color:var(--text-main);line-height:1.45">
+              <li><strong>平均アイテムレベル (IL)</strong>：<strong>受領ボーダーライン</strong>として設定。最高難度の探索（例: 平地探索XXX）を出すには指定ILの突破が絶対必須です。</li>
+              <li><strong>IL超過ボーナス</strong>：要求ILを大幅に超えていると、<strong>限定ミニオンやレア素材の入手率がアップ</strong>します。</li>
+            </ul>
+          </div>
+          <div>
+            <span style="color:#34d399;font-weight:700">🌾 ギャザラー（山岳・森林・水脈探索）：</span>
+            <ul style="margin:4px 0 0 16px;padding:0;color:var(--text-main);line-height:1.45">
+              <li><strong>獲得力</strong>：探索に出発するための<strong>足切りボーダーライン</strong>。不足すると受領不可。</li>
+              <li><strong>技術力</strong>：<strong>限定ミニオン（カピバラ・モモンガ等）や超レア素材</strong>を持ち帰るための判定値。基準を超えると大幅に抽選率が向上します。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 黄金のレガシー（Lv100）目安ステータス＆育成アドバイス -->
+    <div style="background:rgba(251,191,36,0.06);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:12px 16px;font-size:.82rem;display:flex;gap:12px;align-items:flex-start">
+      <div style="font-size:1.5rem">💡</div>
+      <div>
+        <div style="color:var(--gold);font-weight:700;margin-bottom:4px">🌟 パッチ7.x（Lv100カンスト時）のおすすめ装備＆目安目標</div>
+        <div style="color:var(--text-main);line-height:1.5">
+          ・<strong>戦闘職リテイナー</strong>：プレイヤーがお下がりで使わなくなった「IL 690（AF6）〜 IL 700（極・トームストーン装備）〜 IL 710（新式）」を着せておけば、調達の個数最大化・18時間探索の最上位解放・ほりだしもののレア抽選枠がすべて最高水準を満たせます。<br>
+          ・<strong>ギャザラーリテイナー</strong>：Lv100白貨装備（IL 690）または黄金新式ギャザラー装備（IL 710）を1セット揃えてあげると、全採集品の最大個数（50個調達）や最新18時間探索のミニオン抽選条件を余裕でクリアできます！
+        </div>
+      </div>
+    </div>
+  </div>
+        <div style="color:var(--text-dim);font-size:.72rem">宝箱内の個別均等抽選（約20種の中から各約5%）</div>
+      </div>
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">👗 レアおしゃれ装備・家具・ミニオン</div>
+        <div style="font-size:1.3rem;font-weight:700;color:#c084fc;margin:4px 0">約 1.5 〜 2.5 %</div>
+        <div style="color:var(--text-dim);font-size:.72rem">カーフレザー・マメット・特定家具などの直ドロップ</div>
+      </div>
+      <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:10px 14px">
+        <div style="color:var(--text-mute)">🐟 魚類・通常素材・通常ID装備</div>
+        <div style="font-size:1.3rem;font-weight:700;color:#38bdf8;margin:4px 0">約 95 % 以上</div>
+        <div style="color:var(--text-dim);font-size:.72rem">グラカン稀少品調達で軍票化➔スクリップ自給可能</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- タグフィルター -->
+  <div class="tag-filters">
+    <button type="button" class="tag-btn active" onclick="filterCategory('all', this)">すべて表示 (全アイテム)</button>
+    <button type="button" class="tag-btn" onclick="filterCategory('dye', this)">🎨 レア染料 (カララント)</button>
+    <button type="button" class="tag-btn" onclick="filterCategory('glam', this)">👗 おしゃれ装備・素材</button>
+    <button type="button" class="tag-btn" onclick="filterCategory('gear', this)">🛡️ 拾ってくる通常・ID装備</button>
+    <button type="button" class="tag-btn" onclick="filterCategory('housing', this)">🏠 ハウジング・家具</button>
+    <button type="button" class="tag-btn" onclick="filterCategory('special', this)">💎 幻想薬・ミニオン等</button>
+  </div>
+
+  <!-- 相場テーブル -->
+  <div class="table-panel">
+    <table id="retainer-table">
+      <thead>
+        <tr>
+          <th style="width:280px" onclick="setSort('name')">アイテム名 <span class="sort-icon">⇅</span></th>
+          <th style="width:140px" onclick="setSort('rarity')">レア度ランク <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('myPrice')">自鯖最安値 <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('minPrice')">日本DC全サバ最安 <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('minWorld')">最安ワールド <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('maxPrice')">全サバ最高値 <span class="sort-icon">⇅</span></th>
+          <th onclick="setSort('avgPrice')">直近平均相場 <span class="sort-icon">⇅</span></th>
+          <th style="cursor:default">状態</th>
+        </tr>
+      </thead>
+      <tbody id="retainer-table-body">
+        <!-- JSで展開 -->
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// リテイナー掘り出し物の代表的・超高額レアアイテム一覧（ID・カテゴリ）
+const RETAINER_ITEMS = [
+  // レア染料
+  { id: 9387, name: "カララント:ピュアホワイト", cat: "dye", rarity: "god", tip: "一番人気の純白染料。需要が落ちない最高峰当たり" },
+  { id: 9388, name: "カララント:ジェットブラック", cat: "dye", rarity: "god", tip: "ピュアホワイトと並ぶ最高峰の漆黒染料" },
+  { id: 9389, name: "カララント:パステルピンク", cat: "dye", rarity: "high", tip: "女性キャラを中心に根強い人気のパステル色" },
+  { id: 9390, name: "カララント:ダークレッド", cat: "dye", rarity: "mid", tip: "深みのある赤色染料" },
+  { id: 9391, name: "カララント:シャインゴールド", cat: "dye", rarity: "high", tip: "鎧や装飾品に人気のメタリック金色染料" },
+  { id: 9392, name: "カララント:シャインシルバー", cat: "dye", rarity: "high", tip: "メタリック銀色染料" },
+
+  // おしゃれ装備・素材
+  { id: 37785, name: "カーフレザー", cat: "glam", rarity: "ultra", tip: "高額おしゃれ装備の必須素材" },
+  { id: 37786, name: "カーフレザー・ライダースジャケット", cat: "glam", rarity: "god", tip: "リテイナーが稀に直接拾ってくる超高額完成品" },
+  { id: 36622, name: "サザンオプティカル", cat: "glam", rarity: "ultra", tip: "人気眼鏡おしゃれ装備" },
+  { id: 30046, name: "ダルマテル・ドレス", cat: "glam", rarity: "ultra", tip: "人気ワンピース装備" },
+  { id: 24395, name: "レインコート", cat: "glam", rarity: "high", tip: "雨天用人気おしゃれ装備。拾ってくることあり" },
+  { id: 24396, name: "レインブーツ", cat: "glam", rarity: "high", tip: "レインコートとセットの人気足装備" },
+  { id: 21886, name: "アドベンチャラーセーター", cat: "glam", rarity: "high", tip: "定番のカジュアルニットセーター" },
+  { id: 18274, name: "タタルの手作りエプロン", cat: "glam", rarity: "mid", tip: "NPC風かわいいエプロン胴装備" },
+
+  // ドロップの多い通常装備・ID装備（グラカン納品・分解・換金判断用）
+  { id: 23900, name: "ディープゴールド・ディフェンダーキュイラス", cat: "gear", rarity: "mid", tip: "Lv70〜80帯装備。グラカン軍票納品（希少品調達）で約1400軍票に換金推奨" },
+  { id: 28246, name: "ハイミスライト・ディフェンダーキュイラス", cat: "gear", rarity: "mid", tip: "Lv75帯防具。店売り数千ギル or 軍票納品が一番お得" },
+  { id: 33748, name: "インペリアル・キャスターコースリット", cat: "gear", rarity: "mid", tip: "ID装備。マーケット取引不可のためグラカン軍票納品（約1700軍票）推奨" },
+  { id: 37402, name: "クラシカル・ディフェンダーロリカ", cat: "gear", rarity: "high", tip: "過去の新式装備。マケボ相場または分解でレア素材狙い" },
+
+  // ハウジング・家具
+  { id: 28549, name: "ファットキャットソファ", cat: "housing", rarity: "ultra", tip: "大人気ファットキャットの家具" },
+  { id: 36589, name: "ウソウソ・スクリーン", cat: "housing", rarity: "high", tip: "和風ハウジング定番スクリーン" },
+  { id: 30422, name: "レプリカ・バハムート・トロフィー", cat: "housing", rarity: "high", tip: "存在感のある大型トロフィー家具" },
+
+  // 幻想薬・その他
+  { id: 10148, name: "幻想薬 [リテイナー]", cat: "special", rarity: "high", tip: "リテイナーの外見を変更できるアイテム" },
+  { id: 35832, name: "マメット・オメガM", cat: "special", rarity: "ultra", tip: "高額ミニオン" },
+  { id: 35833, name: "マメット・オメガF", cat: "special", rarity: "ultra", tip: "高額ミニオン" }
+];
+
+let homeWorld = localStorage.getItem("ff14_my_home_world") || "Mandragora";
+let activeCat = "all";
+let refreshTimer = null;
+const priceCache = {};
+const iconCache = {};
+
+// ソート状態
+let sortKey = "rarity"; // デフォルトはレア度
+let sortOrder = "desc";  // 'desc' (降順) または 'asc' (昇順)
+
+const RARITY_WEIGHT = {
+  god: 4,
+  ultra: 3,
+  high: 2,
+  mid: 1
+};
+
+function setSort(key) {
+  if (sortKey === key) {
+    // 昇順・降順を切り替え
+    sortOrder = (sortOrder === "asc") ? "desc" : "asc";
+  } else {
+    sortKey = key;
+    sortOrder = "desc"; // 新しい列を選んだ時はまず高い順・降順
+  }
+  updateHeaderSortClasses();
+  renderTable();
+}
+
+function updateHeaderSortClasses() {
+  const keys = ['name', 'rarity', 'myPrice', 'minPrice', 'minWorld', 'maxPrice', 'avgPrice'];
+  const ths = document.querySelectorAll("thead th");
+  ths.forEach((th, idx) => {
+    th.classList.remove("active-sort", "sort-asc", "sort-desc");
+    if (keys[idx] === sortKey) {
+      th.classList.add("active-sort");
+      th.classList.add(sortOrder === "asc" ? "sort-asc" : "sort-desc");
+    }
+  });
+}
+
+// アイコンURLの取得・自動解決
+async function loadItemIcon(id, name) {
+  if (iconCache[id]) return iconCache[id];
+  try {
+    const q = encodeURIComponent(`Name="${name}"`);
+    const res = await fetch(`https://v2.xivapi.com/api/search?sheets=Item&query=${q}&fields=Icon&limit=1`);
+    if (res.ok) {
+      const d = await res.json();
+      if (d.results && d.results[0] && d.results[0].fields.Icon?.path) {
+        const iconPath = d.results[0].fields.Icon.path;
+        const iconUrl = `https://v2.xivapi.com/api/asset?path=${encodeURIComponent(iconPath)}&format=png`;
+        iconCache[id] = iconUrl;
+        return iconUrl;
+      }
+    }
+  } catch (e) {}
+  // フォールバック
+  const fallback = `https://www.garlandtools.org/files/icons/item/${id}.png`;
+  iconCache[id] = fallback;
+  return fallback;
+}
+
+function formatGil(n) {
+  if (n === null || n === undefined || isNaN(n)) return "---";
+  return Number(n).toLocaleString() + " ギル";
+}
+
+function changeHomeWorld(w) {
+  homeWorld = w;
+  localStorage.setItem("ff14_my_home_world", w);
+  renderTable();
+}
+
+function filterCategory(cat, btnEl) {
+  activeCat = cat;
+  document.querySelectorAll(".tag-btn").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById("retainer-table-body");
+  tbody.innerHTML = "";
+
+  let list = activeCat === "all" ? [...RETAINER_ITEMS] : RETAINER_ITEMS.filter(x => x.cat === activeCat);
+
+  // ソート処理
+  list.sort((a, b) => {
+    const da = priceCache[a.id] || {};
+    const db = priceCache[b.id] || {};
+
+    let valA, valB;
+
+    switch (sortKey) {
+      case "name":
+        valA = a.name;
+        valB = b.name;
+        return sortOrder === "asc" ? valA.localeCompare(valB, "ja") : valB.localeCompare(valA, "ja");
+      case "rarity":
+        valA = RARITY_WEIGHT[a.rarity] || 0;
+        valB = RARITY_WEIGHT[b.rarity] || 0;
+        break;
+      case "myPrice":
+        valA = da.myMin || 0;
+        valB = db.myMin || 0;
+        break;
+      case "minPrice":
+        valA = da.minPrice || 0;
+        valB = db.minPrice || 0;
+        break;
+      case "minWorld":
+        valA = da.minWorld || "";
+        valB = db.minWorld || "";
+        return sortOrder === "asc" ? valA.localeCompare(valB) : valB.localeCompare(valA);
+      case "maxPrice":
+        valA = da.maxPrice || 0;
+        valB = db.maxPrice || 0;
+        break;
+      case "avgPrice":
+        valA = da.avgPrice || 0;
+        valB = db.avgPrice || 0;
+        break;
+      default:
+        valA = 0; valB = 0;
+    }
+
+    if (valA < valB) return sortOrder === "asc" ? -1 : 1;
+    if (valA > valB) return sortOrder === "asc" ? 1 : -1;
+    return 0;
+  });
+
+  list.forEach(it => {
+    const data = priceCache[it.id];
+    const tr = document.createElement("tr");
+
+    let rarityBadge = "";
+    if (it.rarity === "god") rarityBadge = `<span class="badge-rarity badge-god">🌟 大当たり (億万長者)</span>`;
+    else if (it.rarity === "ultra") rarityBadge = `<span class="badge-rarity badge-ultra">🔥 特賞 (50万G超)</span>`;
+    else if (it.rarity === "high") rarityBadge = `<span class="badge-rarity badge-high">✨ 高額当たり</span>`;
+    else rarityBadge = `<span class="badge-rarity badge-mid">💎 安定収入</span>`;
+
+    let myPrice = "---";
+    let minPrice = "---";
+    let minWorld = "---";
+    let maxPrice = "---";
+    let avgPrice = "---";
+    let statusText = `<span style="color:var(--text-dim)">読込待機</span>`;
+
+    if (data) {
+      if (data.loading) {
+        statusText = `<span style="color:var(--accent)">取得中...</span>`;
+      } else if (data.error) {
+        statusText = `<span style="color:var(--danger)">取得失敗</span>`;
+      } else {
+        myPrice = data.myMin ? formatGil(data.myMin) : "出品なし";
+        minPrice = data.minPrice ? formatGil(data.minPrice) : "---";
+        minWorld = data.minWorld || "---";
+        maxPrice = data.maxPrice ? formatGil(data.maxPrice) : "---";
+        avgPrice = data.avgPrice ? formatGil(data.avgPrice) : "---";
+        statusText = `<span style="color:#34d399">取得完了</span>`;
+      }
+    }
+
+    const iconSrc = iconCache[it.id] || `https://www.garlandtools.org/files/icons/item/${it.id}.png`;
+
+    tr.innerHTML = `
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <img src="${iconSrc}" id="icon-${it.id}" style="width:36px;height:36px;border-radius:6px;background:var(--bg-base);border:1px solid var(--line);object-fit:contain" alt="">
+          <div>
+            <strong style="color:var(--text-main);font-size:.92rem">${escapeHtml(it.name)}</strong>
+            <div style="font-size:.74rem;color:var(--text-mute);margin-top:2px">${escapeHtml(it.tip)}</div>
+          </div>
+        </div>
+      </td>
+      <td>${rarityBadge}</td>
+      <td class="price-hi">${myPrice}</td>
+      <td style="color:#60a5fa;font-weight:700">${minPrice}</td>
+      <td><span class="world-pill">${escapeHtml(minWorld)}</span></td>
+      <td style="color:var(--text-mute)">${maxPrice}</td>
+      <td style="color:var(--text-mute)">${avgPrice}</td>
+      <td>${statusText}</td>
+    `;
+    tbody.appendChild(tr);
+
+    // アイコンの非同期補正
+    if (!iconCache[it.id]) {
+      loadItemIcon(it.id, it.name).then(src => {
+        const imgEl = document.getElementById(`icon-${it.id}`);
+        if (imgEl) imgEl.src = src;
+      });
+    }
+  });
+}
+
+// Universalis APIから一括相場取得（日本DCリージョン：Japan）
+async function fetchRetainerPrices() {
+  const btn = document.getElementById("btn-fetch");
+  const statusEl = document.getElementById("sync-status");
+  btn.disabled = true;
+  statusEl.textContent = "Universalis APIから全サバ相場を一括取得中...";
+
+  const ids = RETAINER_ITEMS.map(x => x.id).join(",");
+
+  // 各アイテムの状態をローディングに
+  RETAINER_ITEMS.forEach(it => {
+    priceCache[it.id] = { loading: true };
+  });
+  renderTable();
+
+  try {
+    // Universalis Japanリージョン一括API (GET /api/v2/Japan/{itemIds})
+    const url = `https://universalis.app/api/v2/Japan/${ids}?entries=5`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("API取得エラー");
+    const json = await res.json();
+
+    const now = new Date();
+    const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+
+    // レスポンスパース
+    const itemsData = json.items || {};
+    RETAINER_ITEMS.forEach(it => {
+      const itData = itemsData[it.id] || (json.itemIDs ? json : null);
+      if (!itData) {
+        priceCache[it.id] = { error: true };
+        return;
+      }
+
+      const listings = itData.listings || [];
+      let minPrice = itData.minPrice || null;
+      let minWorld = "---";
+      let maxPrice = 0;
+      let myMin = null;
+
+      listings.forEach(l => {
+        if (!minPrice || l.pricePerUnit < minPrice) {
+          minPrice = l.pricePerUnit;
+        }
+        if (l.pricePerUnit > maxPrice) {
+          maxPrice = l.pricePerUnit;
+        }
+        if (l.worldName === homeWorld && (!myMin || l.pricePerUnit < myMin)) {
+          myMin = l.pricePerUnit;
+        }
+      });
+
+      // 最安値を出品しているワールドを探す
+      const cheapest = listings.find(l => l.pricePerUnit === minPrice);
+      if (cheapest) {
+        minWorld = cheapest.worldName || "Japan";
+      }
+
+      priceCache[it.id] = {
+        minPrice: minPrice,
+        minWorld: minWorld,
+        maxPrice: maxPrice || minPrice,
+        myMin: myMin || (itData.worldName === homeWorld ? minPrice : null),
+        avgPrice: Math.round(itData.averagePrice || minPrice || 0),
+        loading: false
+      };
+    });
+
+    statusEl.innerHTML = `✅ 取得完了（最終更新: ${timeStr}）`;
+  } catch (err) {
+    console.error("Universalis fetch error:", err);
+    statusEl.innerHTML = `<span style="color:var(--danger)">⚠️ 相場取得失敗（通信制限またはネットワークエラー）</span>`;
+    RETAINER_ITEMS.forEach(it => {
+      if (priceCache[it.id] && priceCache[it.id].loading) {
+        priceCache[it.id] = { error: true };
+      }
+    });
+  } finally {
+    btn.disabled = false;
+    renderTable();
+  }
+}
+
+function resetAutoRefresh() {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+  const interval = parseInt(document.getElementById("sel-interval").value, 10);
+  if (interval > 0) {
+    refreshTimer = setInterval(() => {
+      fetchRetainerPrices();
+    }, interval);
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// リテイナーレベル帯別のIL・軍票テーブル
+const LEVEL_TIER_DATA = {
+  100: {
+    ilRange: "IL 660 〜 IL 710+",
+    dungeon: "黄金ダンジョン・7.x新式・極装備帯",
+    gcPerItem: "約 1,985 〜 2,050 軍票",
+    recycle: "永久ループ可能（自給率 1000%）",
+    chestStatus: "排出あり（約 3.0%）",
+    chestTip: "ピュアホワイト・ジェットブラック対象"
+  },
+  90: {
+    ilRange: "IL 560 〜 IL 630",
+    dungeon: "暁月ダンジョン・6.x新式装備帯",
+    gcPerItem: "約 1,550 〜 1,750 軍票",
+    recycle: "永久ループ可能（自給率 850%）",
+    chestStatus: "排出あり（旧宝箱）",
+    chestTip: "過去カララント・ミニオン等"
+  },
+  80: {
+    ilRange: "IL 430 〜 IL 510",
+    dungeon: "漆黒ダンジョン・5.x装備帯",
+    gcPerItem: "約 1,350 〜 1,500 軍票",
+    recycle: "自給率 700%（余裕で黒字）",
+    chestStatus: "排出なし（Lv上限未満）",
+    chestTip: "通常ドロップのみ"
+  },
+  70: {
+    ilRange: "IL 290 〜 IL 390",
+    dungeon: "紅蓮ダンジョン・4.x装備帯",
+    gcPerItem: "約 1,000 〜 1,250 軍票",
+    recycle: "自給率 550%（黒字）",
+    chestStatus: "排出なし",
+    chestTip: "通常ドロップのみ"
+  },
+  60: {
+    ilRange: "IL 150 〜 IL 260",
+    dungeon: "蒼天ダンジョン・3.x装備帯",
+    gcPerItem: "約 650 〜 950 軍票",
+    recycle: "自給率 350%（黒字）",
+    chestStatus: "排出なし",
+    chestTip: "通常ドロップのみ"
+  },
+  50: {
+    ilRange: "IL 50 〜 IL 120",
+    dungeon: "新生ダンジョン・古代・バハ帯",
+    gcPerItem: "約 250 〜 500 軍票",
+    recycle: "自給率 150%（トントン〜微増）",
+    chestStatus: "排出なし",
+    chestTip: "通常ドロップのみ"
+  }
+};
+
+function updateRetainerLevelSim() {
+  const lvl = parseInt(document.getElementById("sel-retainer-level").value, 10);
+  localStorage.setItem("ff14_retainer_level", lvl);
+
+  const data = LEVEL_TIER_DATA[lvl] || LEVEL_TIER_DATA[100];
+  document.getElementById("sim-il-range").textContent = data.ilRange;
+  document.getElementById("sim-dungeon-name").textContent = data.dungeon;
+  document.getElementById("sim-gc-per-item").textContent = data.gcPerItem;
+  document.getElementById("sim-venture-recycle").textContent = data.recycle;
+  document.getElementById("sim-chest-status").textContent = data.chestStatus;
+  document.getElementById("sim-chest-tip").textContent = data.chestTip;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("sel-world").value = homeWorld;
+  const savedLvl = localStorage.getItem("ff14_retainer_level") || "100";
+  const lvlEl = document.getElementById("sel-retainer-level");
+  if (lvlEl) {
+    lvlEl.value = savedLvl;
+    updateRetainerLevelSim();
+  }
+  updateHeaderSortClasses();
+  renderTable();
+  fetchRetainerPrices();
+  resetAutoRefresh();
+});
+</script>
+</body>
+</html>
+

@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "FF14 AntiGravity Copilot",
+  "version": "1.1.0",
+  "description": "Chromeでいつでも呼び出せるFF14所持品・相場・軍需品調達支援 & YouTubeミニ配信PiPプレイヤー内蔵 AIサイドパネル",
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "tabs",
+    "storage",
+    "scripting"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "http://127.0.0.1:8765/*",
+    "http://localhost:8765/*",
+    "https://*.youtube.com/*",
+    "https://universalis.app/*",
+    "https://xivapi.com/*"
+  ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "action": {
+    "default_title": "FF14 AntiGravity Copilot を開く",
+    "default_icon": "icon.png"
+  },
+  "icons": {
+    "48": "icon.png",
+    "128": "icon.png"
+  }
+}

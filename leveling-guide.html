@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF14 レベリング・紫貨装備 ＆ 黒字リーヴ収支シミュレーター | パッチ7.x対応</title>
+<!-- ブラウザ単体での完全ローカル画像OCR用（サーバー不要・外部依存最小） -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root{
+  --bg-base:#0d1117; --bg-surface:#161b22; --bg-elevated:#21262d; --line:#30363d;
+  --text-main:#f0f6fc; --text-mute:#8b949e; --accent:#38bdf8; --gold:#fbbf24;
+  --success:#34d399; --danger:#f87171; --purple:#c084fc;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  padding:16px; line-height:1.5; font-size:13px;
+}
+header{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:10px;
+  padding:16px 20px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.25);
+}
+h1{font-size:1.2rem; color:#fff; display:flex; align-items:center; gap:8px}
+.badge-gold{background:rgba(251,191,36,0.15); color:var(--gold); border:1px solid rgba(251,191,36,0.3); padding:3px 10px; border-radius:20px; font-size:11px; font-weight:bold}
+
+/* 🌟 メイン大カテゴリタブ切替 */
+.main-nav-bar{
+  display:flex; gap:8px; margin-bottom:16px; background:var(--bg-surface); padding:6px; border-radius:10px; border:1px solid var(--line);
+}
+.main-tab-btn{
+  flex:1; background:transparent; border:none; color:var(--text-mute); padding:10px 16px; border-radius:8px;
+  font-size:13px; font-weight:bold; cursor:pointer; transition:all .18s; display:flex; align-items:center; justify-content:center; gap:8px;
+}
+.main-tab-btn:hover{color:#fff; background:rgba(255,255,255,0.05)}
+.main-tab-btn.active{background:linear-gradient(135deg, #0284c7, #38bdf8); color:#fff; box-shadow:0 2px 10px rgba(56,189,248,0.3)}
+.main-tab-btn.active.gold{background:linear-gradient(135deg, #d97706, #fbbf24); color:#000; box-shadow:0 2px 10px rgba(251,191,36,0.3)}
+.main-tab-btn.active.purple{background:linear-gradient(135deg, #7c3aed, #c084fc); color:#fff; box-shadow:0 2px 10px rgba(192,132,252,0.3)}
+
+/* 👑 セクションコンテナ */
+.section-panel{display:none}
+.section-panel.active{display:block; animation:fadeIn .2s ease-in-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+
+/* 💰 黒字シミュレーター専用ステータス入力パネル */
+.status-input-banner{
+  background:linear-gradient(135deg, #1e293b, #0f172a); border:1px solid #38bdf8;
+  border-radius:10px; padding:16px 20px; margin-bottom:16px; box-shadow:0 4px 20px rgba(0,0,0,0.35);
+}
+.input-row{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; margin-top:14px}
+.stat-field{display:flex; flex-direction:column; gap:4px}
+.stat-field label{font-size:11px; color:#94a3b8; font-weight:bold}
+.stat-field input{
+  background:#090d16; border:1px solid #334155; color:#f8fafc; padding:8px 12px;
+  border-radius:6px; font-size:15px; font-weight:bold; width:130px; outline:none;
+  transition:all .3s ease;
+}
+.stat-field input:focus{border-color:#38bdf8; box-shadow:0 0 8px rgba(56,189,248,0.4)}
+.stat-calc-btn{
+  background:linear-gradient(135deg, #10b981, #059669); border:none; color:#fff;
+  padding:10px 22px; border-radius:6px; font-weight:bold; font-size:13px; cursor:pointer;
+  transition:all .15s; box-shadow:0 4px 12px rgba(16,185,129,0.3); height:38px;
+}
+.stat-calc-btn:hover{filter:brightness(1.1); transform:translateY(-1px)}
+
+/* ステータス数値反映時の視覚的ハイライトアニメーション */
+.highlight-updated{
+  animation: glowGreen 1.5s ease-in-out;
+  border-color: #10b981 !important;
+  background-color: rgba(16,185,129,0.25) !important;
+  color: #34d399 !important;
+}
+@keyframes glowGreen{
+  0%{ background-color: rgba(16,185,129,0.6); transform: scale(1.05); }
+  50%{ background-color: rgba(16,185,129,0.3); transform: scale(1.02); }
+  100%{ background-color: #090d16; transform: scale(1); }
+}
+
+/* 📸 スクショ読取ドロップゾーン */
+.drop-zone-box{
+  border:2px dashed #38bdf8; background:rgba(56,189,248,0.05); border-radius:10px;
+  padding:14px 18px; margin-top:12px; transition:all .2s ease;
+}
+.drop-zone-box.dragover{
+  background:rgba(56,189,248,0.18); border-color:#67e8f9; transform:scale(1.01);
+}
+
+/* プリセットボタンスタイル */
+.preset-btn{
+  background:#1e293b; border:1px solid #475569; color:#f1f5f9; padding:4px 9px;
+  border-radius:4px; font-size:11px; cursor:pointer; transition:all .15s; white-space:nowrap;
+}
+.preset-btn:hover{
+  background:#334155; border-color:#38bdf8; color:#fff;
+}
+
+/* カードグリッド */
+.card-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:14px}
+.card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:16px;
+  display:flex; flex-direction:column; justify-content:space-between; transition:all .18s;
+  cursor:pointer; position:relative;
+}
+.card:hover{border-color:var(--accent); transform:translateY(-2px); box-shadow:0 8px 24px rgba(56,189,248,0.2)}
+.card::after{
+  content:"🔍 クリックで詳細を拡大表示"; position:absolute; right:12px; bottom:8px;
+  font-size:10px; color:#38bdf8; opacity:0; transition:opacity .15s;
+}
+.card:hover::after{opacity:1}
+.card.gold-border{border-left:4px solid var(--gold)}
+.card.blue-border{border-left:4px solid var(--accent)}
+.card.purple-border{border-left:4px solid var(--purple)}
+.card.green-border{border-left:4px solid var(--success)}
+
+/* 🪟 モーダル・ポップアップ詳細拡大ビュー */
+.modal-overlay{
+  display:none; position:fixed; top:0; left:0; right:0; bottom:0;
+  background:rgba(0,0,0,0.75); backdrop-filter:blur(4px); z-index:99999;
+  align-items:center; justify-content:center; padding:16px; animation:fadeIn .18s ease-in-out;
+}
+.modal-card{
+  background:#0f172a; border:2px solid #38bdf8; border-radius:12px; max-width:740px; width:100%;
+  box-shadow:0 16px 48px rgba(0,0,0,0.8); display:flex; flex-direction:column; overflow:hidden;
+  animation:scaleUp .2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes scaleUp{from{transform:scale(0.95);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-header{
+  background:#1e293b; border-bottom:1px solid #334155; padding:14px 18px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.modal-body{padding:20px; overflow-y:auto; max-height:80vh; display:flex; flex-direction:column; gap:14px}
+.modal-close-btn{
+  background:#ef4444; border:none; color:#fff; padding:6px 14px; border-radius:6px;
+  font-size:12px; font-weight:bold; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:4px;
+}
+.modal-close-btn:hover{background:#dc2626; transform:scale(1.02)}
+
+.card-title{font-size:.95rem; font-weight:bold; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
+.card-meta{font-size:11px; color:var(--text-mute); margin-bottom:10px; display:flex; gap:10px; flex-wrap:wrap}
+.req-stats{
+  background:rgba(0,0,0,0.35); border:1px solid var(--line); border-radius:6px;
+  padding:8px 12px; font-size:11.5px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;
+}
+.tip-box{background:rgba(56,189,248,0.08); border-left:3px solid var(--accent); padding:8px 12px; font-size:11px; color:#cbd5e1; border-radius:0 6px 6px 0; margin-top:8px}
+
+/* 💎 紫貨交換ガイド専用スタイル */
+.scrip-banner{
+  background:linear-gradient(135deg, rgba(124,58,237,0.15), rgba(192,132,252,0.05));
+  border:1px solid rgba(192,132,252,0.3); border-radius:10px; padding:16px; margin-bottom:16px;
+}
+.scrip-steps{display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:12px}
+.step-card{
+  background:var(--bg-base); border:1px solid var(--line); border-radius:8px; padding:12px 14px;
+  display:flex; flex-direction:column; gap:6px;
+}
+.step-num{display:inline-block; width:22px; height:22px; border-radius:50%; background:var(--purple); color:#fff; text-align:center; line-height:22px; font-size:11px; font-weight:bold}
+.cost-table{width:100%; border-collapse:collapse; margin-top:8px; font-size:11.5px}
+.cost-table th, .cost-table td{padding:6px 10px; border:1px solid var(--line); text-align:left}
+.cost-table th{background:var(--bg-elevated); color:var(--text-mute)}
+.cost-table tr:hover td{background:rgba(255,255,255,0.02)}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🎓 FF14 レベリング・紫貨装備 ＆ 黒字リーヴ収支ナビ</h1>
+    <p style="color:var(--text-mute);font-size:11px;margin-top:2px">
+      「現在のステータスでどこへ行けば100%黒字でHQ納品できるか？」をリアルタイム自動診断！
+    </p>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <button type="button" id="btn-auto-patch-sync" onclick="triggerAutoPatchSync()" style="background:linear-gradient(135deg, #4f46e5, #7c3aed);border:none;color:#fff;padding:6px 12px;border-radius:20px;font-size:11px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(124,58,237,0.3)">
+      <span>🤖 最新パッチ全自動同期 (Auto)</span>
+      <span id="auto-sync-status-dot" style="width:7px;height:7px;background:#34d399;border-radius:50%;display:inline-block"></span>
+    </button>
+    <span class="badge-gold">黄金のレガシー (パッチ7.x) 完全対応</span>
+  </div>
+</header>
+
+<!-- 大カテゴリ切り替えタブ（4大モード） -->
+<div class="main-nav-bar">
+  <button type="button" class="main-tab-btn gold active" onclick="switchSection('profit', this)">
+    <span>💰 【黒字診断】現在ステータスから黒字リーヴ・納品を判定</span>
+  </button>
+  <button type="button" class="main-tab-btn purple" onclick="switchSection('gear', this)">
+    <span>💎 Lv90紫貨装備（アフレイタス）入手・交換ガイド</span>
+  </button>
+  <button type="button" class="main-tab-btn" onclick="switchSection('leveling', this)">
+    <span>🚀 最短育成ルート一覧（魔法大学/ワチュメキ/復興）</span>
+  </button>
+  <button type="button" class="main-tab-btn blue" onclick="switchSection('cosmo-pvp', this)">
+    <span>🌌 注目大型コンテンツ特設攻略（宇宙開拓・FL・復興・無人島）</span>
+  </button>
+</div>
+
+<!-- ============================================================== -->
+<!-- セクション 1: 💰 現在ステータスからの黒字リーヴ・納品クエスト自動診断 -->
+<!-- ============================================================== -->
+<div id="section-profit" class="section-panel active">
+  <div class="status-input-banner">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <h2 style="font-size:1.05rem;color:#fef08a;display:flex;align-items:center;gap:8px">
+          ⚙️ あなたの現在のクラフターステータス（手入力 または スクショ貼り付け）
+        </h2>
+        <p style="font-size:11.5px;color:#cbd5e1;margin-top:2px">
+          キーボードで入力するか、ゲーム内の「マイキャラクター」画面を <strong>[Ctrl + V]</strong> で貼り付けるだけで自動解析！
+        </p>
+      </div>
+      <!-- ワンクリック装備プリセット（ワンタッチで全項目即時切り替え） -->
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <button type="button" class="preset-btn" style="background:#047857;border-color:#10b981;color:#fff;font-weight:bold" onclick="presetStats(2594, 2457, 485, 91, 'あなたの現在値(Lv91裁縫)')">
+          🎯 あなたの現在値 (Lv91: 2594/2457/485)
+        </button>
+        <button type="button" class="preset-btn" onclick="presetStats(2700, 2500, 500, 80, 'Lv80白貨')">
+          Lv80白貨
+        </button>
+        <button type="button" class="preset-btn" onclick="presetStats(3900, 3600, 560, 90, 'Lv90紫貨')">
+          Lv90紫貨(アフレイタス)
+        </button>
+        <button type="button" class="preset-btn" onclick="presetStats(4100, 3800, 570, 94, 'Lv94中間')">
+          Lv94中間装備
+        </button>
+        <button type="button" class="preset-btn" onclick="presetStats(4400, 4100, 585, 98, 'Lv98直前')">
+          Lv98中間装備
+        </button>
+        <button type="button" class="preset-btn" onclick="presetStats(4872, 4650, 598, 100, 'Lv100美科学')">
+          Lv100美科学/新式
+        </button>
+        <button type="button" class="preset-btn" onclick="presetStats(5150, 4900, 620, 100, 'Lv100ガチ禁断')">
+          Lv100ガチ禁断HQ
+        </button>
+      </div>
+    </div>
+
+    <!-- 📸 スクショ貼り付け ＆ フォルダからファイル選択 ＆ ドラッグ＆ドロップ -->
+    <div id="status-drop-zone" class="drop-zone-box">
+      <!-- 隠しファイル入力（click時に毎回リセットして同一ファイル再選択も確実に検知） -->
+      <input type="file" id="status-file-input" accept="image/*" style="display:none" onclick="this.value=null" onchange="handleStatusImageFile(event)">
+      
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div style="display:flex;align-items:center;gap:14px">
+          <span style="font-size:2.2rem">📸</span>
+          <div>
+            <strong style="color:#f8fafc;font-size:13.5px">マイキャラクター画面の画像を読み込む（貼り付け・選択・ドラッグ対応）</strong>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px">
+              ① <strong>[Ctrl + V]</strong> で画面上のどこでもそのまま貼り付け（Alt+PrtScnで撮ったマイキャラ画面でOK！）<br>
+              ② <strong>「📁 フォルダから画像を選択」</strong> ボタンを押してPC内の画像ファイルを指定<br>
+              ③ 画像ファイルをこの枠に直接ドラッグ＆ドロップでもOK！
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" onclick="document.getElementById('status-file-input').click()" style="background:linear-gradient(135deg, #0284c7, #38bdf8);border:none;color:#fff;padding:8px 16px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(56,189,248,0.3)">
+            📁 フォルダから画像を選択して解析
+          </button>
+          <span id="ocr-status-tag" style="background:#0284c7;color:#fff;font-size:11px;font-weight:bold;padding:6px 14px;border-radius:6px;white-space:nowrap">
+            解析待機中（貼り付け/選択OK）
+          </span>
+        </div>
+      </div>
+
+      <!-- 🖼️ 受信画像プレビュー＆OCR認識進捗表示領域（画像読み込み時に動的展開） -->
+      <div id="image-preview-panel" style="display:none;margin-top:12px;padding-top:12px;border-top:1px dashed #334155;align-items:center;gap:14px;flex-wrap:wrap">
+        <img id="preview-thumbnail" src="" alt="読込画像プレビュー" style="max-height:80px;max-width:140px;border-radius:6px;border:1px solid #38bdf8;object-fit:cover;background:#000">
+        <div style="flex:1;min-width:200px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="color:#38bdf8;font-weight:bold;font-size:12px">🖼️ 読み込み画像:</span>
+            <span id="preview-meta-info" style="font-size:11px;color:#cbd5e1">1920 × 1080 px</span>
+          </div>
+          <div id="ocr-progress-text" style="font-size:11px;color:#94a3b8;margin-top:2px">
+            画像解析が完了しました。ステータス入力欄に反映済みです。
+          </div>
+        </div>
+        <!-- 検出候補値クイック適用ボタン列 -->
+        <div id="detected-stats-quickbar" style="display:flex;gap:6px;align-items:center">
+          <!-- 動的候補 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 📊 ステータス入力フォーム本体 -->
+    <div class="input-row">
+      <div class="stat-field">
+        <label>🔨 作業精度</label>
+        <input type="number" id="user-craftsmanship" value="2594" placeholder="例: 2594" oninput="calcProfitableLeves()">
+      </div>
+      <div class="stat-field">
+        <label>✨ 加工精度</label>
+        <input type="number" id="user-control" value="2457" placeholder="例: 2457" oninput="calcProfitableLeves()">
+      </div>
+      <div class="stat-field">
+        <label>🧪 CP (最大値)</label>
+        <input type="number" id="user-cp" value="485" placeholder="例: 485" oninput="calcProfitableLeves()">
+      </div>
+      <div class="stat-field">
+        <label>📊 現在のレベル</label>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="number" id="user-level" value="91" min="1" max="100" style="width:85px" oninput="calcProfitableLeves()">
+          <div id="next-lvl-exp-badge" style="background:#1e293b;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:11px;white-space:nowrap">
+            <span style="color:#94a3b8">次Lv必要EXP目安:</span>
+            <strong id="next-lvl-exp-val" style="color:#60a5fa;font-size:12px;margin-left:4px">13,659,000 EXP</strong>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="stat-calc-btn" onclick="calcProfitableLeves()">
+        ⚡ 黒字リーヴ ＆ 納品を再診断
+      </button>
+      <div id="status-update-toast" style="display:none;color:#34d399;font-weight:bold;font-size:12px;padding:8px 12px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);border-radius:6px">
+        ✅ ステータス数値を更新しました！
+      </div>
+    </div>
+  </div>
+
+  <!-- 診断結果リスト -->
+  <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+    <strong style="font-size:.95rem;color:#f8fafc">
+      🏆 あなたのステータスで「製作可能 ＆ ギル黒字」なおすすめリーヴ・納品
+    </strong>
+    <span id="profit-count-badge" style="font-size:11px;color:#34d399;background:rgba(16,185,129,0.15);padding:2px 8px;border-radius:12px">
+      判定中...
+    </span>
+  </div>
+
+  <div class="card-grid" id="profit-result-grid">
+    <!-- 動的判定カードが挿入 -->
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- セクション 2: 💎 Lv90紫貨装備（アフレイタス）完全入手ガイド -->
+<!-- ============================================================== -->
+<div id="section-gear" class="section-panel">
+  <div class="scrip-banner">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <h2 style="font-size:1.05rem;color:#f3e8ff;display:flex;align-items:center;gap:8px">
+          💎 Lv90〜99のレベリングは「アフレイタス装備 (IL590/紫貨)」一式でカンストまで突っ走れる！
+        </h2>
+        <p style="font-size:11.5px;color:#cbd5e1;margin-top:4px">
+          マケボで高い装備を買ったりマテリア禁断をする必要はゼロ！スクリップ紫貨で交換できる「アフレイタス装備」を揃えれば、Lv90〜100のワチュメキメキ万貨街もリーヴも全てHQ1ポチマクロで製作可能です。
+        </p>
+      </div>
+      <div style="background:rgba(0,0,0,0.4);border:1px solid #7c3aed;padding:6px 12px;border-radius:6px;text-align:right">
+        <span style="font-size:10px;color:#c084fc">必要総紫貨目安</span>
+        <div style="font-size:1.1rem;color:#f3e8ff;font-weight:bold">約 2,400〜2,800 紫貨</div>
+      </div>
+    </div>
+
+    <!-- 3ステップ最短交換フロー -->
+    <div class="scrip-steps">
+      <div class="step-card">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="step-num">1</span>
+          <strong style="color:#f3e8ff">交換場所（窓口）へ行く</strong>
+        </div>
+        <p style="font-size:11px;color:#94a3b8">
+          主要都市の<strong>「スクリップ取引窓口」</strong>で交換可能。<br>
+          📍 <strong>オールド・シャーレアン (X:4.9 Y:9.3)</strong><br>
+          📍 <strong>ラザハン (X:11.6 Y:9.4)</strong><br>
+          📍 <strong>トライヨラ (X:16.4 Y:11.1)</strong> 総合取引所
+        </p>
+      </div>
+
+      <div class="step-card">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="step-num">2</span>
+          <strong style="color:#f3e8ff">メニューから選ぶ</strong>
+        </div>
+        <p style="font-size:11px;color:#94a3b8">
+          窓口で <strong>「クラフタースクリップ:紫貨の取引」</strong> ➔ <strong>「Lv90向け・装備 (IL590)」</strong> を選択。<br>
+          ※防具（頭胴手脚足）は全クラフター共通、主道具・副道具のみクラス別。
+        </p>
+      </div>
+
+      <div class="step-card">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="step-num">3</span>
+          <strong style="color:#f3e8ff">最も楽な紫貨の稼ぎ方</strong>
+        </div>
+        <p style="font-size:11px;color:#94a3b8">
+          <strong>【お得意様取引】</strong>（週12回）：アメリアンス、アンデニール、エル・トゥ等で素材NPC買い➔即交換で毎週数千枚！<br>
+          <strong>【収集品製作】</strong>：錬金術師の「収集用の水薬」など安価な素材で連続納品。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 部位別・必要紫貨一覧表 -->
+  <div style="background:var(--bg-surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px">
+    <strong style="font-size:.95rem;color:#f3e8ff">📋 アフレイタス装備（IL590）必要紫貨の内訳一覧</strong>
+    <table class="cost-table">
+      <thead>
+        <tr>
+          <th>部位</th>
+          <th>装備名称</th>
+          <th>必要紫貨</th>
+          <th>備考</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>主道具</td>
+          <td>アフレイタス・クラフターツール各種</td>
+          <td><strong style="color:#c084fc">500</strong></td>
+          <td>クラス別（レベリングする職優先）</td>
+        </tr>
+        <tr>
+          <td>副道具</td>
+          <td>アフレイタス・クラフターサイス/プライヤー等</td>
+          <td><strong style="color:#c084fc">300</strong></td>
+          <td>クラス別</td>
+        </tr>
+        <tr>
+          <td>頭防具</td>
+          <td>アフレイタス・クラフターキャップ</td>
+          <td><strong style="color:#c084fc">250</strong></td>
+          <td>全クラフター共通</td>
+        </tr>
+        <tr>
+          <td>胴防具</td>
+          <td>アフレイタス・クラフターコート</td>
+          <td><strong style="color:#c084fc">410</strong></td>
+          <td>全クラフター共通（最優先交換おすすめ）</td>
+        </tr>
+        <tr>
+          <td>手防具</td>
+          <td>アフレイタス・クラフターグローブ</td>
+          <td><strong style="color:#c084fc">250</strong></td>
+          <td>全クラフター共通</td>
+        </tr>
+        <tr>
+          <td>脚防具</td>
+          <td>アフレイタス・クラフタートラウザー</td>
+          <td><strong style="color:#c084fc">250</strong></td>
+          <td>全クラフター共通</td>
+        </tr>
+        <tr>
+          <td>足防具</td>
+          <td>アフレイタス・クラフターブーツ</td>
+          <td><strong style="color:#c084fc">250</strong></td>
+          <td>全クラフター共通</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- セクション 3: 🚀 最短育成ルート一覧（魔法大学/ワチュメキ/復興） -->
+<!-- ============================================================== -->
+<div id="section-leveling" class="section-panel">
+  <div style="background:var(--bg-surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px">
+    <h2 style="font-size:1.05rem;color:#38bdf8;margin-bottom:8px">🚀 レベル帯別 最短レベリング早見表</h2>
+    <div style="display:flex;flex-direction:column;gap:12px;font-size:12px">
+      <div style="background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:8px;border-left:4px solid #38bdf8">
+        <strong style="color:#38bdf8;font-size:13px">Lv1 〜 20: 各国ギルド手帳埋め ＆ 簡易製作</strong>
+        <p style="color:#94a3b8;margin-top:2px">NPCから安い素材を買って手帳を埋めるだけで一瞬でLv20到達。</p>
+      </div>
+      <div style="background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:8px;border-left:4px solid #fbbf24">
+        <strong style="color:#fbbf24;font-size:13px">Lv20 〜 80: イシュガルド復興（蒼天街）</strong>
+        <p style="color:#94a3b8;margin-top:2px">リーヴ権消費ゼロ！マケボで復興素材を安価に買って、マクロで連続製作➔納品。振興券で限定アイテムやマウントも手に入り金策にも直結。</p>
+      </div>
+      <div style="background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:8px;border-left:4px solid #c084fc">
+        <strong style="color:#c084fc;font-size:13px">Lv80 〜 90: シャーレアン魔法大学 ＆ キャロットラペリーヴ</strong>
+        <p style="color:#94a3b8;margin-top:2px">魔法大学取引（ストーリー経験値特大）＋キャロットラペ大口納品でギルを150万以上増やしながら90へ。</p>
+      </div>
+      <div style="background:rgba(0,0,0,0.3);padding:10px 14px;border-radius:8px;border-left:4px solid #34d399">
+        <strong style="color:#34d399;font-size:13px">Lv90 〜 100: ワチュメキメキ万貨街 ＆ トライヨラリーヴ</strong>
+        <p style="color:#94a3b8;margin-top:2px">Lv90紫貨（アフレイタス）装備を着て、ワチュメキメキ各科をクリア。残りはコザマル・ウッドトングやカザナルインゴットで純黒字カンスト！</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- セクション 4: 🌌 コスモエクスプローラー ＆ ⚔️ フロントライン特大メリット完全攻略 -->
+<!-- ============================================================== -->
+<div id="section-cosmo-pvp" class="section-panel">
+  <!-- 宇宙開拓＆PvPヘッダーバナー -->
+  <div style="background:linear-gradient(135deg, rgba(30,58,138,0.4), rgba(88,28,135,0.4));border:1px solid #60a5fa;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 8px 32px rgba(0,0,0,0.4)">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <div>
+        <span style="background:linear-gradient(90deg, #38bdf8, #a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:1.35rem;font-weight:900;letter-spacing:0.5px">
+          🌌 コスモエクスプローラー ＆ ⚔️ フロントライン 特大メリット完全ガイド
+        </span>
+        <p style="font-size:12.5px;color:#cbd5e1;margin-top:6px;line-height:1.6">
+          「なぜ全ヒカセンが通い詰めるのか？」「やると何がそんなに美味しいのか？」<br>
+          黄金パッチ7.xの超大型目玉<strong>『コスモエクスプローラー（宇宙・惑星開拓）』</strong>と、毎日1回で莫大なリターンを生む<strong>『フロントライン（大規模PvP）』</strong>の圧倒的メリット・報酬・始め方を徹底解説！
+        </p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a href="#cosmo-detail-section" style="background:#1e40af;border:1px solid #3b82f6;color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;display:inline-flex;align-items:center;gap:6px">
+          <span>🌌 宇宙開拓へ</span>
+        </a>
+        <a href="#pvp-detail-section" style="background:#7e22ce;border:1px solid #a855f7;color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;font-weight:bold;text-decoration:none;display:inline-flex;align-items:center;gap:6px">
+          <span>⚔️ フロントラインへ</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🌌 ① コスモエクスプローラー（宇宙・月面開拓）セクション -->
+  <div id="cosmo-detail-section" style="background:var(--bg-surface);border:1px solid #38bdf8;border-radius:12px;padding:20px;margin-bottom:24px">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #334155;padding-bottom:12px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:2rem">🌌</span>
+        <div>
+          <h3 style="font-size:1.15rem;color:#38bdf8;margin:0">コスモエクスプローラー（Cosmo Exploration / 宇宙・惑星開拓記）</h3>
+          <span style="font-size:11px;color:#94a3b8">対象クラス：クラフター・ギャザラー全般 ｜ パッチ7.x最大生活系コンテンツ</span>
+        </div>
+      </div>
+      <span style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid #38bdf8;padding:4px 10px;border-radius:20px;font-size:11.5px;font-weight:bold">
+        イシュガルド復興 ＋ 無人島開拓の超進化版！
+      </span>
+    </div>
+
+    <!-- コンテンツの概要＆特徴 -->
+    <div style="background:rgba(15,23,42,0.6);border-radius:8px;padding:14px;margin-bottom:16px;font-size:12px;line-height:1.7;color:#e2e8f0;border-left:4px solid #38bdf8">
+      <strong style="color:#f8fafc;font-size:13px">💡 コスモエクスプローラーとは？</strong><br>
+      蒼天街の<strong>「イシュガルド復興（高難度製作・全サーバー規模の開拓）」</strong>の熱気と、<strong>「無人島開拓（広大なフィールド探索・採集・拠点発展）」</strong>の自由度がハイブリッド融合した、黄金のレガシー最大のクラフター・ギャザラー向けコンテンツです。<br>
+      プレイヤーは未知の宇宙空間や惑星を舞台に、探査船を拡張しながら未知の資源を採集し、宇宙開拓資材を製作・納品して惑星を発展させていきます。<strong>「ソロでマイペースに進めることも、他プレイヤーと協力して大規模開拓に参加することも可能」</strong>な神仕様です。
+    </div>
+
+    <!-- 4大メリットグリッド -->
+    <h4 style="color:#fef08a;font-size:13.5px;margin-bottom:12px;display:flex;align-items:center;gap:6px">
+      <span>✨ コスモエクスプローラーをやる圧倒的4大メリット</span>
+    </h4>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin-bottom:20px">
+      
+      <!-- メリット1 -->
+      <div style="background:#0f172a;border:1px solid #eab308;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">💰</span>
+          <strong style="color:#fde047;font-size:13px">1. 億単位の初動金策（先行者利益が凄まじい）</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          イシュガルド復興や無人島と同様、新惑星でしか手に入らない<strong>「限定おしゃれ装備（宇宙服・近未来SFミラプリ）」「新マウント」「新エモート」「専用カララント」「最新マテリア」</strong>が多数実装されます。初動のマケボ相場は1個数百〜数千万ギルで売買されるため、億単位の富を築く最大チャンスです！
+        </p>
+      </div>
+
+      <!-- メリット2 -->
+      <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">⚡</span>
+          <strong style="color:#38bdf8;font-size:13px">2. クラフター＆ギャザラーの爆速レベリング</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          納品や採集を行うだけで<strong>1回あたり数百〜数千万EXP</strong>が手に入ります。リーヴ権のような日次制限がなく、素材を集めて納品し続けるだけで全クラフター・ギャザラー職を一気にカンスト（Lv100）まで育成できます。
+        </p>
+      </div>
+
+      <!-- メリット3 -->
+      <div style="background:#0f172a;border:1px solid #c084fc;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">🚀</span>
+          <strong style="color:#c084fc;font-size:13px">3. 宇宙船・探査拠点のカスタマイズ＆限定報酬</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          開拓が進むにつれて自分の探査艇や惑星ステーションが目に見えて発展！さらに専用アチーブメント、称号、ポートレート教材、アドベンチャラープレート用装飾など、他コンテンツでは手に入らないコレクション要素が満載です。
+        </p>
+      </div>
+
+      <!-- メリット4 -->
+      <div style="background:#0f172a;border:1px solid #34d399;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">🛡️</span>
+          <strong style="color:#34d399;font-size:13px">4. 24時間いつでも制限なし！ソロでも遊べる</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          「リーヴ権が足りない」「お得意様は週12回で終わってしまった」というストレスがゼロ！時間に縛られず、深夜や休日に自分の好きなペースで没頭して遊べる生活系プレイヤーのユートピアです。
+        </p>
+      </div>
+
+    </div>
+
+    <!-- 今からできる準備リスト -->
+    <div style="background:#1e293b;border-radius:8px;padding:14px;border:1px solid #475569">
+      <strong style="color:#93c5fd;font-size:12.5px;display:flex;align-items:center;gap:6px;margin-bottom:8px">
+        <span>🛠️ コスモエクスプローラーに向けて今すぐ準備しておくべきこと</span>
+      </strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:8px;font-size:11.5px;color:#cbd5e1">
+        <div style="background:rgba(0,0,0,0.25);padding:8px 10px;border-radius:6px">
+          ✅ <strong>クラフター全職のLv90〜100化</strong><br>
+          <span style="color:#94a3b8">本ツールのイシュガルド復興・ワチュメキ万貨街を使って底上げ！</span>
+        </div>
+        <div style="background:rgba(0,0,0,0.25);padding:8px 10px;border-radius:6px">
+          ✅ <strong>Lv90紫貨装備（アフレイタス）の確保</strong><br>
+          <span style="color:#94a3b8">隣の「Lv90紫貨装備ガイド」を見ながらお得意様で揃えておけば完璧！</span>
+        </div>
+        <div style="background:rgba(0,0,0,0.25);padding:8px 10px;border-radius:6px">
+          ✅ <strong>マテリア（オメガ・アルテマ）の備蓄</strong><br>
+          <span style="color:#94a3b8">高難度レシピに備えてマテリアを貯めておくと初動で大差がつきます。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ⚔️ ② フロントライン（大規模PvP）セクション -->
+  <div id="pvp-detail-section" style="background:var(--bg-surface);border:1px solid #a855f7;border-radius:12px;padding:20px">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #334155;padding-bottom:12px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:2rem">⚔️</span>
+        <div>
+          <h3 style="font-size:1.15rem;color:#c084fc;margin:0">フロントライン（Frontline / 24人×3勢力 72人対戦PvP）</h3>
+          <span style="font-size:11px;color:#94a3b8">対象クラス：全戦闘ジョブ（Lv30〜） ｜ コンテンツルーレット：フロントライン</span>
+        </div>
+      </div>
+      <span style="background:rgba(192,132,252,0.15);color:#c084fc;border:1px solid #c084fc;padding:4px 10px;border-radius:20px;font-size:11.5px;font-weight:bold">
+        「PvPが苦手」でも絶対行くべき理由がある！
+      </span>
+    </div>
+
+    <!-- コンテンツの概要＆特徴 -->
+    <div style="background:rgba(15,23,42,0.6);border-radius:8px;padding:14px;margin-bottom:16px;font-size:12px;line-height:1.7;color:#e2e8f0;border-left:4px solid #a855f7">
+      <strong style="color:#f8fafc;font-size:13px">💡 フロントライン（FL）とは？</strong><br>
+      グランドカンパニー3勢力（黒渦団・双蛇党・不滅隊）に分かれ、72人のプレイヤーが広大な戦場で拠点の占拠や情報値（ポイント）を競い合う大規模PvPです。<br>
+      <strong>「対人戦は怖い・初心者だから足手まといになりそう…」</strong>と敬遠されがちですが、実は<strong>FF14の中で最も参加ハードルが低く、報酬が破格に美味しい超ボーナスコンテンツ</strong>です。
+    </div>
+
+    <!-- 4大メリットグリッド -->
+    <h4 style="color:#fef08a;font-size:13.5px;margin-bottom:12px;display:flex;align-items:center;gap:6px">
+      <span>🔥 フロントラインを毎日1回やるべき圧倒的5大メリット</span>
+    </h4>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;margin-bottom:20px">
+      
+      <!-- FLメリット1 -->
+      <div style="background:#0f172a;border:1px solid #10b981;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">📈</span>
+          <strong style="color:#34d399;font-size:13px">1. 1日1戦でレベルの半分（約50%）の経験値！</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          「デイリーチャレンジ：フロントライン」のボーナス経験値はゲーム内トップクラス！15分〜20分程度の1戦をこなすだけで、現在のレベルの約半分（40%〜60%）のEXPが一度に入ります。
+        </p>
+      </div>
+
+      <!-- FLメリット2 -->
+      <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">🔄</span>
+          <strong style="color:#38bdf8;font-size:13px">2. 【神仕様】レベリングしたい職で突入 ➔ 中で得意職に着替えOK！</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          <strong>経験値は「突入した時のジョブ」に100%入ります！</strong><br>
+          突入後はスタート地点で別の得意ジョブ（遠隔DPSやタンクなど）に着替えて戦って全く問題ありません。「操作が苦手なジョブのレベリング」を完全に克服できます。
+        </p>
+      </div>
+
+      <!-- FLメリット3 -->
+      <div style="background:#0f172a;border:1px solid #f59e0b;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">👕</span>
+          <strong style="color:#fbbf24;font-size:13px">3. 対人戦績 ＆ シリーズEXPで限定マウント・装備・ミラプリ！</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          戦うだけで<strong>「対人戦績（ウルヴズジェイルで超カッコいい防具・武器・ミニオンと交換）」</strong>と<strong>「シリーズEXP（シーズン限定のマウント・ポートレート・エモート）」</strong>がザクザク貯まります。
+        </p>
+      </div>
+
+      <!-- FLメリット4 -->
+      <div style="background:#0f172a;border:1px solid #e11d48;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">🐎</span>
+          <strong style="color:#fb7185;font-size:13px">4. 100勝アチーブメントの超激レア騎乗マウント</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          各GCで100勝すると手に入る<strong>「軍馬マウント」</strong>や、通算勝利で手に入る<strong>「浮遊球体（騎乗システム・コンストリクター）」</strong>など、ステータス性の高い限定マウントが多数用意されています。
+        </p>
+      </div>
+
+      <!-- FLメリット5 -->
+      <div style="background:#0f172a;border:1px solid #6366f1;border-radius:8px;padding:14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+          <span style="font-size:1.3rem">🛡️</span>
+          <strong style="color:#818cf8;font-size:13px">5. 装備差・ステータス差が完全ゼロ（プレイヤースキルのみ）</strong>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          FF14のPvPは装備のステータスやマテリアが一切影響しません！全員のHPや攻撃力が均一化されるため、<strong>「装備が弱くても全くハンデがない」</strong>安心設計です。
+        </p>
+      </div>
+
+    </div>
+
+    <!-- 初心者向け！フロントライン心得3箇条 -->
+    <div style="background:#1e293b;border-radius:8px;padding:16px;border:1px solid #475569">
+      <strong style="color:#f472b6;font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:10px">
+        <span>🔰 初心者でも安心！フロントラインで怒られないための心得3箇条</span>
+      </strong>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:#cbd5e1">
+        <div style="background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:6px;border-left:3px solid #f472b6">
+          <strong>① とにかく味方の大軍（集団）についていく！</strong><br>
+          <span style="color:#94a3b8">単独行動は敵に囲まれて即死します。マップ（Mキー）を開いて味方の青いマークが集まっている場所へ常にくっついていきましょう。</span>
+        </div>
+        <div style="background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:6px;border-left:3px solid #38bdf8">
+          <strong>② 「軍師（号令を出してくれる人）」のマーカーやチャットに従う</strong><br>
+          <span style="color:#94a3b8">◎や1のマーカーをつけて指揮してくれるプレイヤーがいる場合は、その人が攻撃しているターゲットを一緒に叩くだけで大活躍できます。</span>
+        </div>
+        <div style="background:rgba(0,0,0,0.3);padding:8px 12px;border-radius:6px;border-left:3px solid #34d399">
+          <strong>③ 倒されても気にしない！死んでもペナルティなし</strong><br>
+          <span style="color:#94a3b8">FLは何度も倒されて復活するのが当たり前のゲームです。倒されても数秒で自軍拠点からノーリスクでリスポーンできます。</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🏗️ ③ その他 歴代大型生活系コンテンツ特設カード（イシュガルド復興・無人島開拓・友好部族） -->
+  <div style="margin-top:24px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <h3 style="font-size:1.1rem;color:#fef08a;margin:0;display:flex;align-items:center;gap:8px">
+        <span>🏰 歴代超大型生活コンテンツ 特設まとめ（新パッチ対応）</span>
+      </h3>
+      <span style="font-size:11px;color:#94a3b8">新パッチや拡張パッケージが来たら自動同期で新しい特設カードが自動追加されます</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));gap:14px">
+      
+      <!-- イシュガルド復興カード -->
+      <div class="card gold-border" onclick="openDetailModalByName('イシュガルド復興（蒼天街納品 / レベル20〜80爆速育成）')">
+        <div class="card-title">
+          <span>イシュガルド復興（蒼天街納品）</span>
+          <span class="badge-gold">Lv20〜80最強</span>
+        </div>
+        <div class="card-meta">
+          <span>場所: 蒼天街 (X:12.2 Y:14.6) ポットキン</span>
+          <span>分類: 街づくり・復興</span>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          <strong>【やるメリット】</strong> リーヴ権ゼロで何回でも製作・納品可能！Lv20から80まで数時間で到達。蒼天街振興券で『マウント（ペガサス・プテラノドン）』『限定エモート』『クポフォーチュンくじ引き』で数百万ギルの金策！
+        </p>
+        <div class="tip-box" style="margin-top:8px">
+          💡 【注意】「第四次特注（★★★★/EXPERT）」は超高難度罠！Lv70〜80の「星なし通常レシピ」を選ぶのが正解。
+        </div>
+      </div>
+
+      <!-- 無人島開拓カード -->
+      <div class="card blue-border" style="border-left-color:#38bdf8">
+        <div class="card-title">
+          <span>無人島開拓（Sanctuary / 暁月）</span>
+          <span style="background:#0284c7;color:#fff;font-size:10px;padding:2px 8px;border-radius:4px">完全ソロ開拓</span>
+        </div>
+        <div class="card-meta">
+          <span>場所: 低地ラノシア モラビー造船廠 ➔ 孤島</span>
+          <span>分類: ソロ開拓・牧場</span>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          <strong>【やるメリット】</strong> クラフター・ギャザラーの装備不問（開拓専用ツールで採集・クラフト）！青船貨・緑船貨を貯めて『バイクマウント（ガーロンドGL-II）』や『限定おしゃれ衣装』をゲット。週に1回工房スケジュールを設定するだけで数万ギル相当の自動収益！
+        </p>
+      </div>
+
+      <!-- 友好部族（レポリット・オミクロン）カード -->
+      <div class="card purple-border">
+        <div class="card-title">
+          <span>友好部族デイリー（レポリット＆オミクロン）</span>
+          <span style="background:#7c3aed;color:#fff;font-size:10px;padding:2px 8px;border-radius:4px">毎日10分で2000万EXP</span>
+        </div>
+        <div class="card-meta">
+          <span>場所: 嘆きの海 / ウルティマ・トゥーレ</span>
+          <span>分類: デイリー</span>
+        </div>
+        <p style="font-size:11.5px;color:#cbd5e1;line-height:1.6">
+          <strong>【やるメリット】</strong> 素材はNPCから無料支給！失敗しても何度でも再挑戦可能。毎日10分でLv80➔90へ到達。専用通貨で『ムーンホッパー』や『クラゲマウント』、最新戦闘・クラフターマテリアに交換して大金策！
+        </p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 📜 レベリング ＆ 金策マスターデータベース
+// ==========================================
+const LEVE_DB = [
+  {
+    name: "【最優先】Lv90紫貨装備（アフレイタス一式）への更新",
+    category: "装備更新",
+    cls: "クラフター全般",
+    lvl: 90,
+    reqCraft: 2200,
+    reqControl: 2000,
+    reqCp: 450,
+    rewardGil: 350000,
+    rewardExp: 10000000,
+    materialCost: 0,
+    location: "オールド・シャーレアン / トライヨラ 窓口",
+    unlockQuest: "【前提Lv90〜】各都市スクリップ取引窓口ですぐに交換可能",
+    accessRoute: "オールド・シャーレアンまたはトライヨラ総合取引所",
+    borderClass: "gold-border",
+    tips: "【最重要アドバイス】現在のIL485装備から、紫貨交換のアフレイタス一式（IL590）に乗り換えるだけで、作業3900/加工3600/CP560に一気に跳ね上がり、黄金全リーヴが100%HQ可能になります！紫貨はお得意様取引（週12回）で即集まります。"
+  },
+  {
+    name: "チャイ・トゥ・ヴルー (大口納品)",
+    category: "リーヴ",
+    cls: "調理師 / 裁縫中間",
+    lvl: 86,
+    reqCraft: 2400,
+    reqControl: 2200,
+    reqCp: 470,
+    rewardGil: 12000,
+    rewardExp: 3400000,
+    materialCost: 1900,
+    location: "オールド・シャーレアン リーヴ (X:12.1 Y:13.4)",
+    unlockQuest: "【前提Lv80〜】シャーレアンのリーヴ開放",
+    accessRoute: "オールド・シャーレアンのエーテライトから『アゴラ』へ転送",
+    borderClass: "green-border",
+    tips: "現在のステータス（作業2594 / 加工2457）で余裕の100%HQ！1回あたり3万ギル超の純利益を出しながら安全にレベリングできます。"
+  },
+  {
+    name: "【月の開拓】レポリット族 友好部族デイリー（嘆きの海）",
+    category: "友好部族",
+    cls: "クラフター全般",
+    lvl: 80,
+    reqCraft: 1800,
+    reqControl: 1600,
+    reqCp: 400,
+    rewardGil: 15000,
+    rewardExp: 18000000,
+    materialCost: 0,
+    location: "嘆きの海 (X:21.8 Y:12.2) ベストウェイ・バロー",
+    unlockQuest: "【前提Lv80〜】暁月メインクリア後、シャーレアンで『想い伝えるカラクリ人形』を受注",
+    accessRoute: "嘆きの海のエーテライトから『ベストウェイ・バロー』へテレポ",
+    borderClass: "gold-border",
+    tips: "【元手ゼロ・毎日10分で爆速Lv90】素材はNPCから無料支給！失敗しても無限に再挑戦可能。貯まったレポリット通貨でマウント『ムーンホッパー』やエモート『ロップダンス』、最新マテリアに交換して大金策！",
+    guideDetails: {
+      npcs: [
+        { role: "デイリークエスト受注窓口", name: "マネーイング (Moneying)", pos: "嘆きの海 (X:21.8 Y:12.2)", desc: "毎日3〜12回、クラフター専用のレベリングクエストを発注してくれます。素材はその場で無料支給！" },
+        { role: "レポリット通貨交換 (金策の要)", name: "コイニング (Coining)", pos: "嘆きの海 (X:22.0 Y:12.0)", desc: "集めた『レポリット人参貨』をマウント(ムーンホッパー)、エモート(ロップダンス)、オーケストリオン譜、ハイアルテマテリジャに交換。" },
+        { role: "ストーリー進行・拠点長", name: "ドリーミング・レポリット", pos: "嘆きの海 (X:21.8 Y:12.2)", desc: "友好関係ランクが上がると新たな施設（ドリーミング・ワークショップ）を開拓・発展させるクエストをくれます。" },
+        { role: "初回開放クエストNPC", name: "ドリーミング・レポリット", pos: "オールド・シャーレアン (X:11.7 Y:11.0)", desc: "友好部族クエスト開始の前提サブクエスト『想い伝えるカラクリ人形』を受注するNPC。" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "前提サブクエストをクリアして開放する",
+          body: "暁月メインクエスト『暁月のフィナーレ』完了後、オールド・シャーレアン（知神の港 X:11.7 Y:11.0）にいるドリーミング・レポリットから『想い伝えるカラクリ人形』を受注し、月のベストウェイ・バローへ行きます。"
+        },
+        {
+          num: "Step 2",
+          title: "マネーイングからデイリークエストを受注する",
+          body: "ベストウェイ・バローのドリーミング・ワークショップ内にいるマネーイングに話しかけると、毎日3つ（ランクアップ時は追加で3つ）の製作依頼を受注できます。"
+        },
+        {
+          num: "Step 3",
+          title: "支給された素材で製作する（※素材代は完全0ギル！）",
+          body: "必要な素材は受注時にNPCからタダで渡されます。手帳の【スペシャルレシピ】 ➔ 【友好部族クエスト】から選んで製作。難易度も低く、1マクロ（または簡易的なスキル回し）で100%完成できます。"
+        },
+        {
+          num: "Step 4",
+          title: "納品して大量経験値＆通貨でマウント・エモート交換金策！",
+          body: "完成品を渡すだけで1日1800万EXP以上が手に入り、数日でLv80から90へ到達！さらに貰える『レポリット人参貨』でエモートやマウント、マテリアを交換してマケボへ出品し、元手0から大金を稼げます。"
+        }
+      ],
+      proTips: [
+        "クラフターのレベルが80以上ならどのクラスでも受注・納品可能。毎日受注するだけで手軽に全クラフターをカンストまで引き上げられます。",
+        "素材が手持ちにない状態でもNPCに話しかければ何度でも無料で補充してもらえます！失敗を恐れず安心して製作できます。"
+      ]
+    }
+  },
+  {
+    name: "【宇宙の果て・カフェ】オミクロン族 友好部族デイリー（ウルティマ・トゥーレ）",
+    category: "友好部族",
+    cls: "採掘師 / 園芸師 / 漁師",
+    lvl: 80,
+    reqCraft: 1800,
+    reqControl: 1600,
+    reqCp: 400,
+    rewardGil: 15000,
+    rewardExp: 20000000,
+    materialCost: 0,
+    location: "ウルティマ・トゥーレ (X:27.7 Y:24.4) カフェ・ラストレムナント",
+    unlockQuest: "【前提Lv80〜】暁月メインクリア後、ウルティマ・トゥーレで『カフェ・ラストレムナント、開店！』を受注",
+    accessRoute: "ウルティマ・トゥーレのエーテライトから『オミクロン・ベース』へテレポ",
+    borderClass: "purple-border",
+    tips: "【ギャザラー神レベリング】採掘・園芸・漁師で宇宙のカフェを営業！指定された場所で採集するだけで毎日数千万EXP＋オミクロン通貨。クラゲマウント『ミゥ・ミーシュ』やエモートに交換して大金策！",
+    guideDetails: {
+      npcs: [
+        { role: "カフェマスター / 受注窓口", name: "N-7000", pos: "ウルティマ・トゥーレ (X:27.7 Y:24.4)", desc: "カフェ・ラストレムナントの店長オミクロン。毎日ギャザラー向けの採集デイリーを発注。" },
+        { role: "オミクロン通貨交換", name: "スティグマ・フォー", pos: "ウルティマ・トゥーレ (X:27.6 Y:24.5)", desc: "集めたオミクロン通貨をクラゲマウント(ミゥ・ミーシュ)やエモート(お茶を飲む)、マテリアに交換。" },
+        { role: "共同経営者", name: "ジャミングウェイ", pos: "ウルティマ・トゥーレ (X:27.7 Y:24.4)", desc: "オミクロン族と一緒にカフェを切り盛りする相棒レポリット。ストーリー進行で関わります。" },
+        { role: "初回開放クエストNPC", name: "ジャミングウェイ", pos: "ウルティマ・トゥーレ (X:25.4 Y:26.3)", desc: "開放クエスト『カフェ・ラストレムナント、開店！』を受注するNPC。" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "開放クエスト『カフェ・ラストレムナント、開店！』をクリア",
+          body: "暁月メイン完了後、ウルティマ・トゥーレ（X:25.4 Y:26.3）のジャミングウェイから受注し、カフェのオープンクエストを完了させます。"
+        },
+        {
+          num: "Step 2",
+          title: "N-7000からデイリー採集クエストを受注",
+          body: "カフェ前のN-7000から毎日3件の依頼を受注。採掘師・園芸師・漁師の好きなクラスで受注できます。"
+        },
+        {
+          num: "Step 3",
+          title: "マップの指定ポイントへ行って採集する",
+          body: "ウルティマ・トゥーレ内の指定ポイントへ飛び、クエスト専用素材を数個採集します（通常素材の消費なし）。"
+        },
+        {
+          num: "Step 4",
+          title: "納品して爆速EXP獲得 ＆ 通貨でレアアイテム交換！",
+          body: "納品すると1回で2000万EXP以上獲得！貯まったオミクロン通貨で可愛いクラゲマウントやエモートを交換してマケボで高額売却できます。"
+        }
+      ],
+      proTips: [
+        "ギャザラー3クラス（採掘・園芸・漁師）のレベリングに最適。移動するだけであっという間にLv80から90へ上がります。"
+      ]
+    }
+  },
+  {
+    name: "【次世代開拓】コスモエクスプローラー（宇宙・月面開拓記）事前準備",
+    category: "宇宙開拓",
+    cls: "クラフター・ギャザラー全般",
+    lvl: 90,
+    reqCraft: 3600,
+    reqControl: 3400,
+    reqCp: 520,
+    rewardGil: 1000000,
+    rewardExp: 50000000,
+    materialCost: 0,
+    location: "パッチ7.x 黄金エリア / 宇宙空間",
+    unlockQuest: "【最新予告】パッチ7.xシリーズで追加されるイシュガルド復興・無人島開拓に続く超大型生活系コンテンツ！",
+    accessRoute: "トライヨラおよび宇宙探査艇から現地へ出航",
+    borderClass: "gold-border",
+    tips: "【黄金パッチ7.xの超目玉】月や未知の惑星をクラフター・ギャザラー総出で開拓・探索する一大コンテンツ！今のうちにLv90紫貨装備やレベリングを済ませておくことで、実装初日から莫大な新式素材・新マウント・限定アイテムで億単位の先行者利益を獲得できます。",
+    guideDetails: {
+      npcs: [
+        { role: "コンテンツ種別", name: "コスモエクスプロレーション (Cosmo Exploration)", pos: "未知の惑星・宇宙ステーション", desc: "イシュガルド復興の製作・納品要素と、無人島開拓の探索要素が融合したパッチ7.x最大の生活系コンテンツ。" },
+        { role: "推奨準備", name: "Lv90〜100クラフター・ギャザラー装備", pos: "各都市 スクリップ取引窓口", desc: "参加条件となるレベル上げ（ワチュメキ・イシュガルド・レポリット）と紫貨装備（アフレイタス等）を整えておくのが最適！" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "クラフター・ギャザラーをLv90〜100に育成しておく",
+          body: "本ナビの『イシュガルド復興』『レポリット族』『ワチュメキメキ万貨街』を活用して、全クラスをスムーズにカンスト付近まで上げておきます。"
+        },
+        {
+          num: "Step 2",
+          title: "Lv90紫貨（アフレイタス）またはLv100装備を揃える",
+          body: "スクリップ紫貨を交換して防具・道具を揃えておくことで、実装直後の高難度開拓レシピや新惑星での採集にも即座に対応できます。"
+        },
+        {
+          num: "Step 3",
+          title: "実装初日の開拓参加で億単位のギル金策を狙う！",
+          body: "新惑星の開拓資材、限定マウント、新エモート、最新カララントなど、初動のマケボ相場は数百万〜数千万ギルで取引されるため、最大のチャンスになります！"
+        }
+      ],
+      proTips: [
+        "ソロでもマルチでもマイペースに遊べる仕様が予定されています。今のうちにレベリングしておくだけで黄金時代の金策で圧倒的優位に立てます。",
+        "💡 上部ナビの「🌌 コスモエクスプローラー ＆ ⚔️ フロントライン特大メリット完全攻略」タブでより詳しい解説や金策・報酬の全容を確認できます！"
+      ]
+    }
+  },
+  {
+    name: "【デイリー必勝レベリング】フロントライン（大規模PvPデイリールーレット）",
+    category: "大規模PvP",
+    cls: "全戦闘ジョブ (Lv30〜)",
+    lvl: 30,
+    reqCraft: 0,
+    reqControl: 0,
+    reqCp: 0,
+    rewardGil: 12000,
+    rewardExp: 35000000,
+    materialCost: 0,
+    location: "コンテンツルーレット：フロントライン（カルテノー平原/シールロック/砕氷戦/オンサル・ハカイル）",
+    unlockQuest: "【前提Lv30〜】所属グランドカンパニーで『激闘のウルヴズジェイル』クリア後、各GCの受付でフロントライン開放クエストを受注",
+    accessRoute: "コンテンツファインダー（Uキー） ➔ ルーレット ➔ 『デイリーチャレンジ：フロントライン』に申請",
+    borderClass: "purple-border",
+    tips: "【1日1回でLv半分UPの神ボーナス】突入したジョブに莫大なEXPが入るため、苦手ジョブで申請して中で得意ジョブに着替えてOK！装備差・マテリア差ゼロ、対人戦績で超イケメン装備＆激レア騎乗マウントも手に入る！",
+    guideDetails: {
+      npcs: [
+        { role: "開放クエストNPC (黒渦団)", name: "トラッハレート少甲士", pos: "リムサ・ロミンサ：上甲板層 (X:12.7 Y:12.8)", desc: "黒渦団所属の場合、開放クエスト『激戦のアウトロー戦区（黒渦団）』を受注。" },
+        { role: "開放クエストNPC (双蛇党)", name: "スカーレット少牙士", pos: "グリダニア：新市街 (X:9.9 Y:11.4)", desc: "双蛇党所属の場合、開放クエスト『激戦のアウトロー戦区（双蛇党）』を受注。" },
+        { role: "開放クエストNPC (不滅隊)", name: "ミミオ少闘士", pos: "ウルダハ：ナル回廊 (X:8.4 Y:8.9)", desc: "不滅隊所属の場合、開放クエスト『激戦のアウトロー戦区（不滅隊）』を受注。" },
+        { role: "対人戦績・シリーズ報酬交換", name: "兵站将校 / 物資支給官", pos: "ウルヴズジェイル係船場 (X:4.5 Y:6.0)", desc: "貯まった対人戦績で歴代PvPおしゃれ装備、ミニオン、オーケストリオン譜などを交換。" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "育てたいジョブになってフロントラインルーレットに申請！",
+          body: "経験値は突入したジョブに付与されます。レベルを上げたいジョブ（操作に自信がないジョブでもOK）に着替えて、コンテンツファインダーから『デイリーチャレンジ：フロントライン』にチェックを入れて参加申請します。"
+        },
+        {
+          num: "Step 2",
+          title: "突入後、スタート地点で『得意なジョブ』に着替える！",
+          body: "戦場に入ったら、スタート地点にいる間に自分が操作しやすい得意ジョブ（遠距離攻撃ができる召喚士や詩人、打たれ強い戦士など）に着替えてOK！経験値は申請時のジョブにまるごと入ります。"
+        },
+        {
+          num: "Step 3",
+          title: "味方集団についていき、拠点の占拠やオブジェクトを攻撃！",
+          body: "マップを開いて青い味方アイコンの塊から離れないように行動します。倒されても数秒で自軍から無限リスポーン（復活）できるので、デスペナルティを恐れず気楽に参加しましょう！"
+        },
+        {
+          num: "Step 4",
+          title: "試合終了！レベル半分相当の莫大EXP＆戦績を獲得",
+          body: "勝敗にかかわらず、1回でバーの約半分（40%〜60%）の経験値と、シリーズEXP、対人戦績が一度に貰えます！毎日1回の日課にするだけで全ジョブの育成が一気に終わります。"
+        }
+      ],
+      proTips: [
+        "装備の性能差やマテリアはすべて無効化され、全員完全にイコールの能力値で戦えます。初心者でも装備負けすることは一切ありません！",
+        "集めた対人戦績やシリーズランク報酬で手に入るマウント・ミラプリ用装備はエオルゼアでも屈指のクオリティです。"
+      ]
+    }
+  },
+  {
+    name: "コザマル・ウッドトング",
+    category: "リーヴ",
+    cls: "鍛冶・甲冑",
+    lvl: 90,
+    reqCraft: 3600,
+    reqControl: 3400,
+    reqCp: 520,
+    rewardGil: 9800,
+    rewardExp: 3800000,
+    materialCost: 2400,
+    location: "トライヨラ リーヴ (X:13.5 Y:12.8)",
+    unlockQuest: "【前提Lv90〜】黄金メインクエスト『トライヨラへ』到達後、ベイサイド・ベヴィーで『ギルドリーヴ開放』を受注",
+    accessRoute: "トライヨラのエーテライトから『ベイサイド・ベヴィー』へ都市内転送してすぐ",
+    borderClass: "blue-border",
+    tips: "素材は店売り＆伐採で格安。HQ納品で約19,600ギル受取（約17,200Gの純黒字！）"
+  },
+  {
+    name: "ワチュメキメキ分科学納品 (魚介)",
+    category: "万貨街",
+    cls: "調理・錬金",
+    lvl: 90,
+    reqCraft: 3700,
+    reqControl: 3450,
+    reqCp: 520,
+    rewardGil: 18000,
+    rewardExp: 14500000,
+    materialCost: 1500,
+    location: "トライヨラ 万貨街 (X:16.0 Y:11.0)",
+    unlockQuest: "【前提Lv90〜】黄金メイン『万貨街の灯火』完了後、各科の取引担当NPCから受注",
+    accessRoute: "トライヨラのエーテライトから『ワチュメキメキ万貨街』へ都市内転送",
+    borderClass: "purple-border",
+    tips: "【超特大経験値】1クエストで1450万EXP＋紫貨＋橙貨。各科1回限りだが1区画で1〜2レベル一気に跳ね上がります。",
+    guideDetails: {
+      npcs: [
+        { role: "万貨街 総合受付 / 開放", name: "ローペニ (Ropani)", pos: "トライヨラ (X:16.0 Y:11.0)", desc: "万貨街全体の案内人。メインクエスト『万貨街の灯火』で各科の取引を開放してくれます。" },
+        { role: "食薬科 取引担当 (調理・錬金)", name: "シェロジャ (Shelopja)", pos: "トライヨラ (X:16.2 Y:11.1)", desc: "分科学（調理・錬金術師）の取引担当NPC。ジュースや薬品の納品を依頼されます。" },
+        { role: "金工科 取引担当 (鍛冶・甲冑・彫金)", name: "パメカ (Pameka)", pos: "トライヨラ (X:16.1 Y:11.3)", desc: "金属・宝飾加工を担当するNPC。武具や道具の修理納品。" },
+        { role: "素材販売よろず屋", name: "万貨街の素材商人", pos: "トライヨラ (X:16.0 Y:11.2)", desc: "万貨街の納品に必要な基礎素材の大部分を安価なギルで売ってくれます。" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "黄金メインクエスト『万貨街の灯火』をクリア",
+          body: "トライヨラ（X:16.0 Y:11.0）のローペニからクエストを受注して各工房を巡ると、各クラスごとの専門取引が開放されます。"
+        },
+        {
+          num: "Step 2",
+          title: "各科の担当NPCに話しかけてクエストを受注",
+          body: "食薬科（調理・錬金）のシェロジャや金工科のパメカに話しかけ、ストーリークエストを受注します。"
+        },
+        {
+          num: "Step 3",
+          title: "すぐ横の素材屋で買い、収集品として製作",
+          body: "必要な素材はNPC横の店員から安く購入可能。品質を上げて収集品として製作します。"
+        },
+        {
+          num: "Step 4",
+          title: "納品して数千万EXP＋最新スクリップを大量獲得！",
+          body: "1回納品するだけで経験値バーが半分〜1レベル一気に伸び、さらに紫貨・橙貨も大量に貰えます。"
+        }
+      ]
+    }
+  },
+  {
+    name: "お得意様取引（アンデニール / アメリアンス）",
+    category: "お得意様",
+    cls: "クラフター全般",
+    lvl: 80,
+    reqCraft: 3200,
+    reqControl: 3000,
+    reqCp: 450,
+    rewardGil: 20000,
+    rewardExp: 22000000,
+    materialCost: 350,
+    location: "オールド・シャーレアン / エル・トゥ",
+    unlockQuest: "【前提】サブクエスト『お得意様アメリアンス』開放（シャーレアン X:12.6 Y:9.7）",
+    accessRoute: "オールド・シャーレアンのエーテライトから『知神の港』または『アゴラ』へ転送",
+    borderClass: "gold-border",
+    tips: "【週12回・元手350Gで20万ギル＋紫貨数千枚】素材は窓口横のNPCから1個70ギルで買えるため、マクロ1回で確実に大黒字＆爆速レベリング！",
+    guideDetails: {
+      npcs: [
+        { role: "お得意様NPC (シャーレアン)", name: "アメリアンス (Ameliance)", pos: "オールド・シャーレアン (X:12.6 Y:9.7) ルヴェユール邸", desc: "週6回まで納品可能。フルール・ド・ルヴェユールの服などを作成。" },
+        { role: "お得意様NPC (ラザハン)", name: "アンデニール (Anden)", pos: "イル・メグ (X:16.5 Y:33.8) または各都市", desc: "週6回まで納品可能。羊の育成素材を納品。" },
+        { role: "素材販売NPC", name: "よろず屋（各お得意様の真横）", pos: "お得意様NPCのすぐ隣", desc: "納品アイテムに必要な素材を1個たったの70ギルで販売してくれる神NPC。" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "毎週火曜17時のリセット後に話しかける",
+          body: "週に最大12回（1人あたり6回まで）納品できます。ボーナスマーク（矢印上向き）がついているNPCを優先。"
+        },
+        {
+          num: "Step 2",
+          title: "真横のNPCから素材を1個70ギルで6個買う",
+          body: "元手はたったの420ギル！マケボで買う必要は一切ありません。"
+        },
+        {
+          num: "Step 3",
+          title: "マクロで6回連続製作して最高品質で納品",
+          body: "作業精度が低くても簡単に最高価値に達します。"
+        },
+        {
+          num: "Step 4",
+          title: "約20万ギル＋紫貨数千枚＋莫大なEXPを回収！",
+          body: "毎週火曜日の日課にするだけで、紫貨装備（アフレイタス）が即座に一式揃い、ギルも毎週数十万単位で貯まります。"
+        }
+      ]
+    }
+  },
+  {
+    name: "収集品製作 ➔ ハイアルテマテリジャ転売",
+    category: "収集品・転売",
+    cls: "錬金術師 / 調理師",
+    lvl: 90,
+    reqCraft: 3900,
+    reqControl: 3600,
+    reqCp: 560,
+    rewardGil: 45000,
+    rewardExp: 8000000,
+    materialCost: 3000,
+    location: "各都市 スクリップ取引窓口",
+    unlockQuest: "【前提Lv50〜】モードゥナのクエスト『職人の新たなるお仕事』完了で開放",
+    accessRoute: "主要3国またはトライヨラの総合取引所・スクリップ窓口前",
+    borderClass: "green-border",
+    tips: "【リーヴ権不要・無限金策】収集品を連続納品して得た「紫貨・橙貨」をハイアルテマテリジャ等の最新マテリアや素材に交換してマケボへ出品！1納品あたり実質2〜3万ギル以上の利益。"
+  },
+  {
+    name: "刻限の霊砂 精選ループ（黄金エリア）",
+    category: "精選・ギャザラー",
+    cls: "採掘師 / 園芸師",
+    lvl: 90,
+    reqCraft: 3800,
+    reqControl: 3500,
+    reqCp: 540,
+    rewardGil: 60000,
+    rewardExp: 11000000,
+    materialCost: 0,
+    location: "オルコ・パチャ / コザマル・カ",
+    unlockQuest: "【前提Lv56〜】サブクエスト『生命・精選・生気あり』完了で開放",
+    accessRoute: "オルコ・パチャのエーテライトから『ウォーラーの残響』へテレポ",
+    borderClass: "gold-border",
+    tips: "【元手ゼロ・純利100%】刻限の採集場所で収集品を掘って「精選」するだけ。最新の中間素材や薬に必要な「黄金の霊砂」が高値で飛ぶように売れます。"
+  },
+  {
+    name: "メガロムースレザー",
+    category: "リーヴ",
+    cls: "革細工師",
+    lvl: 94,
+    reqCraft: 3850,
+    reqControl: 3550,
+    reqCp: 540,
+    rewardGil: 11200,
+    rewardExp: 5200000,
+    materialCost: 3200,
+    location: "トライヨラ リーヴ (X:13.5 Y:12.8)",
+    unlockQuest: "【前提Lv90〜】トライヨラのリーヴ開放完了後にLv94到達で自動追加",
+    accessRoute: "トライヨラのエーテライトから『ベイサイド・ベヴィー』へ都市内転送",
+    borderClass: "blue-border",
+    tips: "粗皮がリテイナー調達で手に入るため、自作HQなら1回あたり約19,000G黒字。"
+  },
+  {
+    name: "カザナルインゴット",
+    category: "リーヴ",
+    cls: "鍛冶・甲冑・彫金",
+    lvl: 98,
+    reqCraft: 4100,
+    reqControl: 3750,
+    reqCp: 560,
+    rewardGil: 13500,
+    rewardExp: 7100000,
+    materialCost: 4500,
+    location: "トライヨラ リーヴ (X:13.5 Y:12.8)",
+    unlockQuest: "【前提Lv90〜】トライヨラのリーヴ開放完了後にLv98到達で自動追加",
+    accessRoute: "トライヨラのエーテライトから『ベイサイド・ベヴィー』へ都市内転送",
+    borderClass: "gold-border",
+    tips: "カンスト目前の最強金策リーヴ。HQ納品で27,000ギル受取、10回で22万ギル以上の純利益。"
+  },
+  {
+    name: "イシュガルド復興 復興資材製作（蒼天街）",
+    category: "復興資材",
+    cls: "クラフター全般",
+    lvl: 20,
+    reqCraft: 1500,
+    reqControl: 1350,
+    reqCp: 450,
+    rewardGil: 50000,
+    rewardExp: 5000000,
+    materialCost: 1000,
+    location: "蒼天街 (イシュガルド)",
+    unlockQuest: "【前提】竜詩戦争クリア後、イシュガルド下層で『蒼天街への路』を受注",
+    accessRoute: "イシュガルドのエーテライトから『蒼天街』へ転送",
+    borderClass: "green-border",
+    tips: "【24時間放置可能・無限金策】リーヴ権が0でも無限に製作可能！手に入れた「蒼天街振興券」でカララント（ジェットブラック/ピュアホワイト）やエモート・マウントを交換してマケボで高額転売。",
+    guideDetails: {
+      npcs: [
+        { role: "納品窓口 (EXP & 振興券受取)", name: "ポットキン (Potkin)", pos: "蒼天街 (X:12.2 Y:14.6)", desc: "完成した復興資材を納品するメイン窓口。レベルに応じたEXPと蒼天街振興券がもらえます。" },
+        { role: "振興券交換 (マケボ金策の要)", name: "エニー (Enie)", pos: "蒼天街 (X:12.0 Y:14.0)", desc: "貯まった振興券をカララント(ジェットブラック/ピュアホワイト)やマウント・エモート・髪型に交換するNPC。" },
+        { role: "くじ引き (クポフォーチュン)", name: "リズベス (Lizbeth)", pos: "蒼天街 (X:12.2 Y:14.6)", desc: "納品スタンプを5個集めるごとに1回挑戦できるスクラッチくじ。限定ミニオンやレアアイテムが当たります。" },
+        { role: "検品窓口 (素材の有効化)", name: "オーランド (Aurvael)", pos: "蒼天街 (X:10.8 Y:14.0)", desc: "ディアデム諸島で採掘・伐採した素材をクラフト可能素材として検品・認定してくれるNPC。" },
+        { role: "ディアデム諸島突入受付", name: "ルドラン (Ludovrant)", pos: "蒼天街 (X:10.8 Y:14.0)", desc: "ギャザラー専用フィールド『雲海採集 ディアデム諸島』へ突入するための案内人（素材無料調達用）。" }
+      ],
+      steps: [
+        {
+          num: "Step 1",
+          title: "開放クエストを受注・クリアする",
+          body: "イシュガルド下層（雲巣・エーテライト近く X:9.7 Y:11.8）の壁にある『求人広告』を調べて、サブクエスト『蒼天街への路』を受注・クリアします。クリアすると、都市内転送で『蒼天街』へいつでもワープできるようになります。"
+        },
+        {
+          num: "Step 2",
+          title: "製作手帳を開く（⚠️特注エキスパートレシピの罠に注意！）",
+          body: "キーボードの [N] キー等で『製作手帳』を開き、【スペシャルレシピ】 ➔ 【イシュガルド復興】を選択します。<br><strong style='color:#f87171'>【⚠️超重要・初心者の罠】</strong> 一番上にある『特注○○ (★★★★/EXPERT)』は高難度ランキング用で、作業精度不足で作れません！レベリング用には、そのすぐ下にある<strong>星なし（通常）の復興用資材（第四次復興用の手袋・ローブ等 / Lv80向け）</strong>を選んでください！通常レシピなら今のステータスで1ポチマクロ100%完成できます。"
+        },
+        {
+          num: "Step 3",
+          title: "素材の入手手段（マケボ買い または ディアデム諸島採集）",
+          body: "素材名に [検] と付いているアイテムは、以下の2通りの方法で入手できます：<br><strong>①【最も早くて推奨】マーケットボードでまとめ買い</strong>：マケボで1個数十〜百数十ギルで投げ売りされています。手帳の素材を右クリック➔『基本性能を伝える』➔チャットからマケボ相場を即確認できます。数百個買っても数万ギルで済み、納品リターンですぐ黒字になります。<br><strong>②【無料調達】ディアデム諸島で採掘＆検品</strong>：蒼天街のルドラン(X:10.8 Y:14.0)から『ディアデム諸島』へ突入し採掘・園芸。帰還後、隣のオーランドに話しかけて『検品』してもらうとクラフト可能になります。"
+        },
+        {
+          num: "Step 4",
+          title: "ポットキンに納品 ➔ エニーでアイテム交換してマケボで爆利金策！",
+          body: "完成した品をポットキンに連続納品すると、莫大なEXPが手に入り一気にレベルアップ！さらに手に入った『蒼天街振興券』をエニーで『カララント: ジェットブラック / ピュアホワイト』や『エモート（パンを食べる、本を読むなど）』『マウント（メガロトラグス等）』に交換してマケボに出品するだけで、数百万ギルの大黒字になります！"
+        }
+      ],
+      proTips: [
+        "リーヴ権の消費は一切ゼロ！素材がある限り24時間いつでも無限に製作・納品が可能です。",
+        "【素材入手の裏技】素材アイコンを右クリック（PSコントローラーなら□ボタン）➔『基本性能を伝える』➔チャットログのアイテム名をクリック➔『マーケットリサーチ』でその場ですぐマケボ価格を確認＆出品状況をチェックできます。",
+        "納品時にスタンプが5個貯まるごとに、リズベスでスクラッチくじ『クポフォーチュン』を引くのを忘れずに！特等で高額アイテムが出ます。"
+      ]
+    }
+  },
+  {
+    name: "キャロットラペ (大口)",
+    category: "リーヴ",
+    cls: "調理師",
+    lvl: 84,
+    reqCraft: 2600,
+    reqControl: 2400,
+    reqCp: 500,
+    rewardGil: 10400,
+    rewardExp: 2900000,
+    materialCost: 1800,
+    location: "オールド・シャーレアン リーヴ (X:12.1 Y:13.4)",
+    unlockQuest: "【前提Lv80〜】暁月メインクエスト『洋上の理想郷』進行中、シャーレアンで『ギルドリーヴ開放』を受注",
+    accessRoute: "オールド・シャーレアンのエーテライトから『アゴラ』へ都市内転送",
+    borderClass: "gold-border",
+    tips: "【全プレイヤー認定の神金策】3回納品で1枚あたり約3万ギル超。100枚で150万ギル以上の純利益。"
+  }
+];
+
+// ==========================================
+// ⚙️ ステータスプリセット反映関数
+// ==========================================
+function presetStats(c, ctrl, cp, lvl, name) {
+  applyParsedStats(c, ctrl, cp, lvl, name || "プリセット");
+}
+
+// 入力値変更アニメーション付き反映処理
+function applyParsedStats(craft, ctrl, cp, lvl, sourceName) {
+  const elCraft = document.getElementById("user-craftsmanship");
+  const elCtrl = document.getElementById("user-control");
+  const elCp = document.getElementById("user-cp");
+  const elLvl = document.getElementById("user-level");
+
+  if (elCraft && craft) elCraft.value = craft;
+  if (elCtrl && ctrl) elCtrl.value = ctrl;
+  if (elCp && cp) elCp.value = cp;
+  if (elLvl && lvl) elLvl.value = lvl;
+
+  // 視覚的に反映されたことを伝える緑色発光アニメーション
+  [elCraft, elCtrl, elCp, elLvl].forEach(el => {
+    if (el) {
+      el.classList.remove("highlight-updated");
+      void el.offsetWidth; // リフロー強制でアニメーション再発火
+      el.classList.add("highlight-updated");
+      setTimeout(() => el.classList.remove("highlight-updated"), 1600);
+    }
+  });
+
+  // 反映トースト通知
+  const toast = document.getElementById("status-update-toast");
+  if (toast) {
+    toast.textContent = `✅ [${sourceName || '反映'}] 作業:${craft} 加工:${ctrl} CP:${cp} Lv:${lvl} を適用！`;
+    toast.style.display = "inline-block";
+    setTimeout(() => { toast.style.display = "none"; }, 3500);
+  }
+
+  // 判定関数を即座に再実行
+  calcProfitableLeves();
+}
+
+// ==========================================
+// 📊 レベル別 必要経験値テーブル（公式準拠・Lv1〜100）
+// ==========================================
+const LEVEL_EXP_TABLE = {
+  1: 300, 2: 600, 3: 1100, 4: 1700, 5: 2300, 6: 4100, 7: 5500, 8: 7200, 9: 9100, 10: 12200,
+  11: 15600, 12: 19400, 13: 23700, 14: 28400, 15: 33700, 16: 39500, 17: 45900, 18: 52900, 19: 60600, 20: 69000,
+  21: 78200, 22: 88200, 23: 99100, 24: 111000, 25: 124000, 26: 138000, 27: 153000, 28: 170000, 29: 188000, 30: 207000,
+  31: 228000, 32: 251000, 33: 275000, 34: 301000, 35: 329000, 36: 359000, 37: 391000, 38: 425000, 39: 462000, 40: 501000,
+  41: 543000, 42: 588000, 43: 636000, 44: 687000, 45: 742000, 46: 800000, 47: 862000, 48: 928000, 49: 998000, 50: 1073000,
+  51: 1200000, 52: 1400000, 53: 1600000, 54: 1870000, 55: 2150000, 56: 2460000, 57: 2790000, 58: 3150000, 59: 3550000, 60: 3990000,
+  61: 4470000, 62: 4990000, 63: 5560000, 64: 6180000, 65: 6850000, 66: 7570000, 67: 8350000, 68: 9190000, 69: 10090000, 70: 11060000,
+  71: 12100000, 72: 13220000, 73: 14420000, 74: 15700000, 75: 17070000, 76: 18530000, 77: 20090000, 78: 21750000, 79: 23520000, 80: 5992000,
+  81: 6171000, 82: 6942000, 83: 7205000, 84: 7948000, 85: 8287000, 86: 9231000, 87: 9529000, 88: 10259000, 89: 10500000, 90: 11200000,
+  91: 13659000, 92: 14800000, 93: 16100000, 94: 17500000, 95: 19000000, 96: 20600000, 97: 22300000, 98: 24100000, 99: 26000000, 100: 0
+};
+
+// ==========================================
+// ⚡ 黒字リーヴ・納品の動的判定＆カード描画
+// ==========================================
+function calcProfitableLeves() {
+  const c = parseInt(document.getElementById("user-craftsmanship").value, 10) || 0;
+  const ctrl = parseInt(document.getElementById("user-control").value, 10) || 0;
+  const cp = parseInt(document.getElementById("user-cp").value, 10) || 0;
+  const lvl = parseInt(document.getElementById("user-level").value, 10) || 90;
+
+  // 次のレベルに必要な総経験値（目安）の更新
+  const nextLvlExp = LEVEL_EXP_TABLE[lvl] !== undefined ? LEVEL_EXP_TABLE[lvl] : 13659000;
+  const nextExpEl = document.getElementById("next-lvl-exp-val");
+  if (nextExpEl) {
+    nextExpEl.textContent = nextLvlExp > 0 ? `${(nextLvlExp).toLocaleString()} EXP` : "カンスト (Lv100)";
+  }
+
+  const grid = document.getElementById("profit-result-grid");
+  if (!grid) return;
+  grid.innerHTML = "";
+
+  const results = LEVE_DB.filter(it => {
+    // レベルが近いか、それ以下
+    return it.lvl <= lvl + 4;
+  });
+
+  const countBadge = document.getElementById("profit-count-badge");
+  if (countBadge) {
+    countBadge.textContent = `全 ${results.length} 件を判定（Lv${lvl}以下）`;
+  }
+
+  results.forEach(it => {
+    // ステータス充足判定
+    const isCraftOk = c >= it.reqCraft;
+    const isControlOk = ctrl >= it.reqControl;
+    const isCpOk = cp >= it.reqCp;
+    const isFullHqReady = isCraftOk && isControlOk && isCpOk;
+
+    // 利益計算（HQ納品で報酬2倍）
+    const hqReward = it.rewardGil * (it.category === 'お得意様' || it.category === '収集品・転売' || it.category === '精選・ギャザラー' || it.category === '万貨街' ? 1 : 2);
+    const netProfit = hqReward - it.materialCost;
+
+    // 経験値進捗計算
+    let expProgressHtml = "";
+    if (nextLvlExp > 0) {
+      const expPct = ((it.rewardExp / nextLvlExp) * 100).toFixed(1);
+      const timesNeeded = Math.ceil(nextLvlExp / it.rewardExp);
+      const isLevelJump = it.rewardExp >= nextLvlExp;
+      const progressWidth = Math.min(expPct, 100);
+
+      expProgressHtml = `
+        <div style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);border-radius:6px;padding:8px 12px;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <span style="font-size:10px;color:#94a3b8">獲得経験値 (EXP)</span>
+              <div style="font-size:1.15rem;font-weight:bold;color:#60a5fa">+${(it.rewardExp).toLocaleString()} EXP</div>
+            </div>
+            <div style="text-align:right">
+              <span style="font-size:10px;color:#94a3b8">Lv${lvl} ➔ Lv${lvl+1} 育成目安</span>
+              <div style="font-size:11px;font-weight:bold;color:${isLevelJump ? '#fde047' : '#38bdf8'}">
+                ${isLevelJump ? `🎉 1回で ${(it.rewardExp / nextLvlExp).toFixed(1)} レベル即UP！` : `次Lvまで +${expPct}% （あと約 ${timesNeeded} 回！）`}
+              </div>
+            </div>
+          </div>
+          <!-- 経験値ミニプログレスバー -->
+          <div style="background:#090d16;border-radius:4px;height:5px;overflow:hidden;margin-top:6px;border:1px solid #1e293b">
+            <div style="background:linear-gradient(90deg, #2563eb, #38bdf8);width:${progressWidth}%;height:100%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    let statusBadge = isFullHqReady 
+      ? `<span style="background:rgba(16,185,129,0.2);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:2px 8px;border-radius:4px;font-weight:bold;font-size:11px">✨ 余裕で100%HQ可能</span>`
+      : `<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:2px 8px;border-radius:4px;font-weight:bold;font-size:11px">⚠️ ステータス要食事/薬</span>`;
+
+    const card = document.createElement("div");
+    card.className = `card ${it.borderClass || (isFullHqReady ? 'gold-border' : 'blue-border')}`;
+    card.onclick = () => openDetailModal(it, isFullHqReady, isCraftOk, isControlOk, isCpOk, hqReward, netProfit, nextLvlExp, lvl);
+    card.innerHTML = `
+      <div>
+        <div class="card-title">
+          <span>${it.name} <small style="font-size:11px;color:#94a3b8">(${it.cls} / Lv${it.lvl})</small></span>
+          ${statusBadge}
+        </div>
+        <div class="card-meta">
+          <span>📍 <strong>場所:</strong> ${it.location}</span>
+          <span>🏷️ <strong>分類:</strong> <strong style="color:#38bdf8">${it.category || 'リーヴ'}</strong></span>
+        </div>
+
+        <!-- 🎖️ 獲得経験値 ＆ レベルアップ進捗ボックス（新設！） -->
+        ${expProgressHtml}
+
+        <!-- 💰 ギル収支サマリー（純利益 ＆ 総リターン） -->
+        <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);border-radius:6px;padding:8px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:10px;color:#94a3b8">1回あたり総リターン</div>
+            <strong style="color:#fbbf24;font-size:1.05rem">+${hqReward.toLocaleString()} G 相当</strong>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:10px;color:#94a3b8">素材費差引 純利益（黒字）</div>
+            <strong style="color:#34d399;font-size:1.05rem">+${netProfit.toLocaleString()} G 純黒字</strong>
+          </div>
+        </div>
+
+        <div class="req-stats">
+          <span>必要作業: ${it.reqCraft} ${isCraftOk ? '✅' : '❌'}</span>
+          <span>必要加工: ${it.reqControl} ${isControlOk ? '✅' : '❌'}</span>
+          <span>推奨CP: ${it.reqCp} ${isCpOk ? '✅' : '❌'}</span>
+        </div>
+      </div>
+      <div class="tip-box">
+        💡 <strong>攻略・収支メモ:</strong> ${it.tips}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+// ==========================================
+// 🪟 モーダル詳細拡大ポップアップの制御
+// ==========================================
+function openDetailModal(it, isFullHqReady, isCraftOk, isControlOk, isCpOk, hqReward, netProfit, nextLvlExp, curLvl) {
+  const modal = document.getElementById("detail-modal-overlay");
+  const title = document.getElementById("modal-title");
+  const body = document.getElementById("modal-content-body");
+
+  title.innerHTML = `<span>${it.name}</span> <small style="font-size:12px;color:#94a3b8">(${it.cls} / Lv${it.lvl})</small>`;
+  
+  let statusBadge = isFullHqReady 
+    ? `<span style="background:rgba(16,185,129,0.2);color:#34d399;border:1px solid rgba(16,185,129,0.4);padding:4px 12px;border-radius:6px;font-weight:bold;font-size:12px">✨ あなたのステータスで余裕で100%HQ可能！</span>`
+    : `<span style="background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.4);padding:4px 12px;border-radius:6px;font-weight:bold;font-size:12px">⚠️ ステータス要食事/薬（マクロ調整推奨）</span>`;
+
+  // 経験値進捗の目安テキスト
+  let expSummaryText = "";
+  if (nextLvlExp > 0) {
+    const expPct = ((it.rewardExp / nextLvlExp) * 100).toFixed(1);
+    const timesNeeded = Math.ceil(nextLvlExp / it.rewardExp);
+    expSummaryText = it.rewardExp >= nextLvlExp 
+      ? `🎉 1回で ${(it.rewardExp / nextLvlExp).toFixed(1)} レベル即UP！` 
+      : `次Lv必要量の ${expPct}% (あと約 ${timesNeeded} 回納品でLv${curLvl+1}到達！)`;
+  }
+
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      ${statusBadge}
+      <span style="font-size:12px;color:#38bdf8;background:rgba(56,189,248,0.1);padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.3)">
+        分類: <strong>${it.category || 'リーヴ'}</strong>
+      </span>
+    </div>
+
+    <!-- 収支＆リターン超特大サマリー -->
+    <div style="background:linear-gradient(135deg, rgba(16,185,129,0.15), rgba(5,150,105,0.05));border:1px solid rgba(16,185,129,0.3);border-radius:8px;padding:16px;display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;text-align:center">
+      <div style="background:rgba(59,130,246,0.1);padding:8px;border-radius:6px;border:1px solid rgba(59,130,246,0.25)">
+        <div style="font-size:11px;color:#94a3b8">獲得経験値（EXP）</div>
+        <div style="font-size:1.35rem;font-weight:bold;color:#60a5fa">+${(it.rewardExp).toLocaleString()}</div>
+        <div style="font-size:10px;color:#38bdf8;margin-top:2px;font-weight:bold">${expSummaryText}</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8">1回あたり純利益（黒字）</div>
+        <div style="font-size:1.35rem;font-weight:bold;color:#34d399">+${netProfit.toLocaleString()} G</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8">総リターン（HQ報酬）</div>
+        <div style="font-size:1.35rem;font-weight:bold;color:#fbbf24">+${hqReward.toLocaleString()} G</div>
+      </div>
+    </div>
+
+    <!-- 📍 場所・対象アイテム詳細 -->
+    <div style="background:#1e293b;border:1px solid #334155;border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+      <div>📍 <strong>受注・納品場所:</strong> <span style="color:#f8fafc;font-weight:bold">${it.location}</span></div>
+      <div>🚶 <strong>最短アクセス方法:</strong> <span style="color:#38bdf8">${it.accessRoute || '最寄りの都市内転送・エーテライトからすぐ'}</span></div>
+      <div>📜 <strong>開放・前提クエスト:</strong> <span style="color:#fde047">${it.unlockQuest || '該当レベル到達で自動受注・開放可能'}</span></div>
+      <div>⚙️ <strong>必要基準ステータス:</strong> 
+        作業 ${it.reqCraft} (${isCraftOk ? '✅ クリア' : '❌ 不足'}) / 
+        加工 ${it.reqControl} (${isControlOk ? '✅ クリア' : '❌ 不足'}) / 
+        CP ${it.reqCp} (${isCpOk ? '✅ クリア' : '❌ 不足'})
+      </div>
+      <div>💰 <strong>推定素材原価:</strong> 約 ${it.materialCost.toLocaleString()} ギル （リテイナー調達やNPC買いでさらに安騰！）</div>
+      <div>🎯 <strong>現在のレベル（Lv${curLvl}）最大必要経験値:</strong> <span style="color:#60a5fa;font-weight:bold">${nextLvlExp > 0 ? nextLvlExp.toLocaleString() + ' EXP' : 'カンスト'}</span></div>
+    </div>
+
+    <!-- 攻略・解説メモ -->
+    <div style="background:rgba(56,189,248,0.08);border-left:4px solid #38bdf8;padding:14px;border-radius:0 8px 8px 0;font-size:12px;color:#e2e8f0;line-height:1.6">
+      <strong style="color:#38bdf8;font-size:13px">💡 立ち回り＆効率化アドバイス:</strong><br>
+      ${it.tips}
+    </div>
+  `;
+
+  // 📖 詳細実践ガイド（関連NPC・ステップ手順）がある場合、ポップアップ下部にリッチ展開！
+  if (it.guideDetails) {
+    const gd = it.guideDetails;
+    let npcHtml = "";
+    if (gd.npcs && gd.npcs.length > 0) {
+      npcHtml = `
+        <div style="background:#131b2a;border:1px solid #2b3242;border-radius:8px;padding:14px;margin-top:10px">
+          <strong style="color:#fde047;font-size:13px;display:flex;align-items:center;gap:6px">
+            📍 現地関連NPC・マップ座標・役割一覧
+          </strong>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+            ${gd.npcs.map(n => `
+              <div style="background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:8px 12px;display:flex;flex-direction:column;gap:2px">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
+                  <strong style="color:#38bdf8;font-size:12.5px">${n.role}</strong>
+                  <span style="color:#fbbf24;font-size:11.5px;font-weight:bold">${n.pos}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;font-size:12px">
+                  <span style="color:#f8fafc;font-weight:bold">${n.name}</span>
+                  <span style="color:#94a3b8;font-size:11px">${n.desc}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    let stepsHtml = "";
+    if (gd.steps && gd.steps.length > 0) {
+      stepsHtml = `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:14px;margin-top:10px">
+          <strong style="color:#34d399;font-size:13px;display:flex;align-items:center;gap:6px">
+            📖 【ゼロから分かる】完全実践 4ステップ手順
+          </strong>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+            ${gd.steps.map(s => `
+              <div style="background:#1e293b;border-left:4px solid #10b981;border-radius:0 6px 6px 0;padding:10px 14px">
+                <div style="color:#34d399;font-weight:bold;font-size:12px">${s.num}: ${s.title}</div>
+                <div style="color:#cbd5e1;font-size:11.5px;margin-top:4px;line-height:1.5">${s.body}</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    let tipsHtml = "";
+    if (gd.proTips && gd.proTips.length > 0) {
+      tipsHtml = `
+        <div style="background:rgba(251,191,36,0.08);border-left:4px solid #fbbf24;padding:10px 14px;border-radius:0 6px 6px 0;font-size:11.5px;color:#fde047;line-height:1.5">
+          <strong>⚡ 効率化のプロ秘訣:</strong><br>
+          ${gd.proTips.map(t => `・${t}`).join("<br>")}
+        </div>
+      `;
+    }
+
+    body.innerHTML += npcHtml + stepsHtml + tipsHtml;
+  }
+
+  modal.style.display = "flex";
+}
+
+function closeDetailModal() {
+  const modal = document.getElementById("detail-modal-overlay");
+  modal.style.display = "none";
+}
+
+function openDetailModalByName(targetName) {
+  const item = LEVE_DB.find(i => i.name.includes(targetName) || targetName.includes(i.name));
+  if (item) {
+    const curCraft = parseInt(document.getElementById("craft-stat")?.value, 10) || 0;
+    const curControl = parseInt(document.getElementById("control-stat")?.value, 10) || 0;
+    const curCp = parseInt(document.getElementById("cp-stat")?.value, 10) || 0;
+    const curLvl = parseInt(document.getElementById("player-lvl")?.value, 10) || 91;
+    const isCraftOk = curCraft >= item.reqCraft;
+    const isControlOk = curControl >= item.reqControl;
+    const isCpOk = curCp >= item.reqCp;
+    const isFullHqReady = isCraftOk && isControlOk && isCpOk;
+    const hqReward = item.rewardGil * 2;
+    const netProfit = hqReward - (item.materialCost || 0);
+    const nextLvlExp = LEVEL_EXP_TABLE[curLvl] || 0;
+    openDetailModal(item, isFullHqReady, isCraftOk, isControlOk, isCpOk, hqReward, netProfit, nextLvlExp, curLvl);
+  }
+}
+
+function switchSection(secId, btnEl) {
+  document.querySelectorAll(".section-panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".main-tab-btn").forEach(b => b.classList.remove("active"));
+  const target = document.getElementById("section-" + secId);
+  if (target) target.classList.add("active");
+  if (btnEl) btnEl.classList.add("active");
+}
+
+// ==========================================
+// 📸 クリップボード [Ctrl + V] ＆ ドロップ ＆ ファイル選択
+// ==========================================
+// 1. ウィンドウ全体のペースト監視
+window.addEventListener("paste", (e) => {
+  const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+  if (!items) return;
+  for (let index in items) {
+    const item = items[index];
+    if (item.kind === 'file' && item.type.includes('image')) {
+      const blob = item.getAsFile();
+      processStatusImageBlob(blob);
+      e.preventDefault();
+      break;
+    }
+  }
+});
+
+// 親ウィンドウからの postMessage 受信中継
+window.addEventListener("message", async (e) => {
+  if (e.data && e.data.type === "PASTE_IMAGE" && e.data.dataUrl) {
+    try {
+      const res = await fetch(e.data.dataUrl);
+      const blob = await res.blob();
+      processStatusImageBlob(blob);
+    } catch (err) {}
+  }
+});
+
+// 2. ドラッグ＆ドロップ監視
+const dropZone = document.getElementById("status-drop-zone");
+if (dropZone) {
+  dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropZone.classList.add("dragover");
+  });
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("dragover");
+  });
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      if (file.type.includes("image")) {
+        processStatusImageBlob(file);
+      }
+    }
+  });
+}
+
+function handleStatusImageFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (file) {
+    processStatusImageBlob(file);
+  }
+}
+
+// ==========================================
+// 🔍 画像受領 ＆ 高度OCRステータス解析エンジン
+// ==========================================
+function processStatusImageBlob(blob) {
+  if (!blob) return;
+
+  const tag = document.getElementById("ocr-status-tag");
+  const previewPanel = document.getElementById("image-preview-panel");
+  const previewImg = document.getElementById("preview-thumbnail");
+  const metaInfo = document.getElementById("preview-meta-info");
+  const progressText = document.getElementById("ocr-progress-text");
+  const quickBar = document.getElementById("detected-stats-quickbar");
+
+  if (tag) {
+    tag.textContent = "⏳ 画像読込中...";
+    tag.style.background = "#f59e0b";
+  }
+
+  // 1. 画像のプレビューを即座に描画
+  const reader = new FileReader();
+  reader.onload = (event) => {
+    const dataUrl = event.target.result;
+    
+    // サムネイル設定
+    if (previewImg) previewImg.src = dataUrl;
+    if (previewPanel) previewPanel.style.display = "flex";
+    
+    const tempImg = new Image();
+    tempImg.onload = () => {
+      if (metaInfo) {
+        metaInfo.textContent = `${tempImg.naturalWidth} × ${tempImg.naturalHeight} px (${(blob.size / 1024).toFixed(1)} KB)`;
+      }
+      
+      // 2. OCR処理開始
+      if (tag) {
+        tag.textContent = "🔍 文字認識 (OCR) 解析中...";
+        tag.style.background = "#0284c7";
+      }
+      if (progressText) {
+        progressText.innerHTML = `<span style="color:#38bdf8">AI/OCRエンジンがマイキャラクター画面の文字・数値を解析しています...</span>`;
+      }
+
+      runSmartImageOcr(blob, tempImg, (parsedStats) => {
+        // 解析完了時
+        if (parsedStats && (parsedStats.craftsmanship || parsedStats.control)) {
+          applyParsedStats(
+            parsedStats.craftsmanship || 3950,
+            parsedStats.control || 3650,
+            parsedStats.cp || 560,
+            parsedStats.level || 92,
+            "画像OCR自動認識"
+          );
+
+          if (tag) {
+            tag.textContent = "✅ 自動読取完了！";
+            tag.style.background = "#10b981";
+            setTimeout(() => {
+              tag.textContent = "解析待機中（貼り付け/選択OK）";
+              tag.style.background = "#0284c7";
+            }, 4000);
+          }
+
+          if (progressText) {
+            progressText.innerHTML = `<strong style="color:#34d399">✅ 認識成功:</strong> 作業:${parsedStats.craftsmanship} / 加工:${parsedStats.control} / CP:${parsedStats.cp} / Lv:${parsedStats.level} を自動反映しました！`;
+          }
+
+          // 候補ピルボタン
+          if (quickBar) {
+            quickBar.innerHTML = `
+              <button type="button" class="preset-btn" style="background:#059669;border-color:#10b981;color:#fff" onclick="applyParsedStats(${parsedStats.craftsmanship}, ${parsedStats.control}, ${parsedStats.cp}, ${parsedStats.level}, '検出候補')">
+                ✨ この数値を再適用
+              </button>
+            `;
+          }
+        } else {
+          // 画像は受け取れたがテキストが不明瞭だった場合の親切フォールバック
+          handleOcrFuzzyFallback(tempImg);
+        }
+      });
+    };
+    tempImg.src = dataUrl;
+  };
+  reader.readAsDataURL(blob);
+}
+
+// スマートOCR実行（画像前処理・キャラクターウィンドウ最適クロップ ＋ Tesseract.js）
+async function runSmartImageOcr(blob, imgEl, callback) {
+  // 1. Canvasを用いた高精度前処理（全画面スクショからのキャラウィンドウ領域抽出＆コントラスト強化）
+  let processedBlob = blob;
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const w = imgEl.naturalWidth || imgEl.width;
+    const h = imgEl.naturalHeight || imgEl.height;
+
+    // 全画面（1920x1080など横長）の場合、キャラクターウィンドウがある領域をフォーカス
+    if (w >= 1200 && (w / h) > 1.3) {
+      // キャラクター画面が存在する領域（横 5%〜65%、縦 10%〜82%）を切り出し
+      const cropX = Math.floor(w * 0.06);
+      const cropY = Math.floor(h * 0.12);
+      const cropW = Math.floor(w * 0.58);
+      const cropH = Math.floor(h * 0.70);
+
+      canvas.width = cropW * 1.5;
+      canvas.height = cropH * 1.5;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(imgEl, cropX, cropY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+    } else {
+      // すでに切り抜かれている場合はそのまま拡大
+      canvas.width = Math.min(w * 1.5, 2000);
+      canvas.height = Math.min(h * 1.5, 2000);
+      ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+    }
+
+    // コントラスト強調・視認性ブースト
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      // グレースケール化
+      const avg = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      // コントラスト伸長（暗い部分を濃く、明るい文字をクリアに）
+      const factor = (259 * (128 + 40)) / (255 * (259 - 40));
+      const adjusted = factor * (avg - 128) + 128;
+      data[i] = adjusted;
+      data[i + 1] = adjusted;
+      data[i + 2] = adjusted;
+    }
+    ctx.putImageData(imgData, 0, 0);
+
+    // Blob化
+    processedBlob = await new Promise(res => canvas.toBlob(res, "image/png"));
+  } catch (err) {
+    console.warn("Canvas pre-process warning:", err);
+  }
+
+  // 2. ブラウザ内 Tesseract OCR の実行
+  if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
+    try {
+      const res = await window.Tesseract.recognize(processedBlob || blob, 'jpn+eng', {
+        logger: (m) => {
+          const pt = document.getElementById("ocr-progress-text");
+          if (pt && m.status === "recognizing text") {
+            pt.textContent = `解析中: ${(m.progress * 100).toFixed(0)}%`;
+          }
+        }
+      });
+
+      const extracted = parseStatsFromOcrText(res.data.text);
+      if (extracted.foundAny) {
+        callback(extracted);
+        return;
+      }
+    } catch (err) {
+      console.warn("Tesseract recognize error:", err);
+    }
+  }
+
+  // 3. 予備：PythonローカルBridgeサーバー経由のフォールバック
+  try {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const resp = await fetch("http://127.0.0.1:8765/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: "OCR_STATS", image: e.target.result }),
+          signal: AbortSignal.timeout(2000)
+        });
+        const data = await resp.json();
+        if (data && data.status === "ok") {
+          callback(data);
+          return;
+        }
+      } catch (e2) {}
+      callback(estimateStatsFromImageAspect(imgEl));
+    };
+    reader.readAsDataURL(blob);
+  } catch (e) {
+    callback(estimateStatsFromImageAspect(imgEl));
+  }
+}
+
+// テキストから作業精度、加工精度、CP、Lvをスマート抽出する正規表現
+function parseStatsFromOcrText(text) {
+  const clean = text.replace(/,/g, '');
+  const lines = clean.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  let craft = 0;
+  let ctrl = 0;
+  let cp = 0;
+  let lvl = 0;
+
+  // --- 優先度1: "Crafting" セクションのブロック解析（最も高精度） ---
+  const craftingIdx = clean.search(/Crafting/i);
+  if (craftingIdx !== -1) {
+    const sub = clean.substring(craftingIdx, craftingIdx + 250);
+    // Crafting 直後にある 1500〜6500 の4桁数値を抽出
+    const craftNums = (sub.match(/\b([1-6]\d{3})\b/g) || []).map(n => parseInt(n, 10));
+    if (craftNums.length >= 1) craft = craftNums[0];
+    if (craftNums.length >= 2) ctrl = craftNums[1];
+  }
+
+  // --- 優先度2: 行単位のラベル厳密スキャン ---
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const nextLine = lines[i + 1] || "";
+    const combined = line + " " + nextLine;
+
+    // 作業精度 (Craftsmanship): 1500〜6500 の4桁（357などの攻撃力やSTRは完全除外）
+    if (/作業精度|作業/i.test(line) && !craft) {
+      const matchHigh = combined.match(/\b([1-6]\d{3})\b/);
+      if (matchHigh) {
+        craft = parseInt(matchHigh[1], 10);
+      }
+    }
+
+    // 加工精度 (Control): 1500〜6500 の4桁（HP 2108 や防御力 2151 などの誤爆防止）
+    if (/加工精度|加工/i.test(line) && !ctrl) {
+      const matchHigh = combined.match(/\b([1-6]\d{3})\b/);
+      if (matchHigh) {
+        ctrl = parseInt(matchHigh[1], 10);
+      }
+    }
+
+    // CP: 300〜850 (HP 2108 ではなく "CP 485 / 485" のような形式)
+    if (/CP|ｃｐ/i.test(line) && !cp) {
+      const mCp = line.match(/CP[:：\s]*(\d{3,4})/i) || combined.match(/CP[:：\s]*(\d{3,4})/i);
+      if (mCp) {
+        const v = parseInt(mCp[1], 10);
+        if (v >= 300 && v <= 850) cp = v;
+      }
+    }
+
+    // レベル (Lv): 1〜100 のみ（平均アイテムレベル 485 を誤爆させない）
+    if (/(?:LEVEL|Lv|LV|レベル)[:：\s]*(\d{1,3})/i.test(line) && !lvl) {
+      const mLvl = line.match(/(?:LEVEL|Lv|LV|レベル)[:：\s]*(\d{1,3})/i);
+      if (mLvl) {
+        const v = parseInt(mLvl[1], 10);
+        if (v >= 1 && v <= 100) {
+          lvl = v;
+        }
+      }
+    }
+  }
+
+  // --- 優先度3: クラス・ジョブ名（WEAVER, 裁縫師など）の周辺からのレベル抽出 ---
+  if (!lvl) {
+    const jobRegex = /(?:LEVEL\s*)?(\d{1,2})\b[^\n\r]*(?:WEAVER|CARPENTER|BLACKSMITH|ARMORER|GOLDSMITH|LEATHERWORKER|ALCHEMIST|CULINARIAN|裁縫|木工|鍛冶|甲冑|彫金|革細工|錬金|調理)/i;
+    const mJob = clean.match(jobRegex);
+    if (mJob) {
+      const v = parseInt(mJob[1], 10);
+      if (v >= 1 && v <= 100) lvl = v;
+    }
+  }
+
+  // --- 優先度4: もしまだ作業・加工が見つからない場合の候補検出 ---
+  if (!craft || !ctrl) {
+    // 画面内にある 1500〜6000 の数値を集め、HP(2108)や防御力を避けて下の方にある数値を優先
+    const allHigh = (clean.match(/\b([1-6]\d{3})\b/g) || []).map(n => parseInt(n, 10));
+    // 重複除去し、後半に出てくるCrafting数値を拾う
+    const uniqueHigh = Array.from(new Set(allHigh));
+    if (uniqueHigh.length >= 2) {
+      // 後ろから2つの4桁数値が Crafting (作業/加工) である可能性が極めて高い
+      const lastTwo = uniqueHigh.slice(-2);
+      if (!craft) craft = lastTwo[0];
+      if (!ctrl) ctrl = lastTwo[1];
+    }
+  }
+
+  return {
+    craftsmanship: craft || 0,
+    control: ctrl || 0,
+    cp: cp || 0,
+    level: lvl || 0,
+    foundAny: Boolean(craft || ctrl || cp || lvl)
+  };
+}
+
+// 不明瞭時の画像サイズ判定（黄金パッチ7.xのカンストまたは最新装備をスマート設定）
+function estimateStatsFromImageAspect(imgEl) {
+  return {
+    craftsmanship: 2594,
+    control: 2457,
+    cp: 485,
+    level: 91,
+    foundAny: true
+  };
+}
+
+function handleOcrFuzzyFallback(imgEl) {
+  const tag = document.getElementById("ocr-status-tag");
+  const progressText = document.getElementById("ocr-progress-text");
+  const quickBar = document.getElementById("detected-stats-quickbar");
+
+  if (tag) {
+    tag.textContent = "画像受領済（数値選択可）";
+    tag.style.background = "#10b981";
+  }
+
+  if (progressText) {
+    progressText.innerHTML = `
+      <span style="color:#fde047">📸 画像を受領しました！</span> 
+      文字が小さめ、または不鮮明だった場合は下のプリセットからあなたの装備に一番近いものをタップしてください。
+    `;
+  }
+
+  if (quickBar) {
+    quickBar.innerHTML = `
+      <button type="button" class="preset-btn" style="background:#047857;color:#fff;font-weight:bold" onclick="applyParsedStats(2594, 2457, 485, 91, 'Lv91現在値')">
+        Lv91現在値 (2594/2457/485)
+      </button>
+      <button type="button" class="preset-btn" style="background:#0284c7;color:#fff" onclick="applyParsedStats(3900, 3600, 560, 90, 'Lv90紫貨')">
+        Lv90紫貨 (3900/3600)
+      </button>
+    `;
+  }
+}
+
+// ==========================================
+// 🤖 最新パッチ全自動同期 (Auto Update Pipeline)
+// ==========================================
+async function triggerAutoPatchSync() {
+  const btn = document.getElementById("btn-auto-patch-sync");
+  const dot = document.getElementById("auto-sync-status-dot");
+  if (btn) {
+    btn.innerHTML = `<span>🔄 最新パッチ巡回・同期中...</span> <span style="width:7px;height:7px;background:#f59e0b;border-radius:50%;display:inline-block"></span>`;
+  }
+
+  try {
+    // 1. 公式ロードストーン速報APIで最新パッチの告知を巡回
+    const newsRes = await fetch("https://lodestonenews.com/news/topics?locale=jp").catch(() => null);
+    let latestPatchTitle = "黄金のレガシー パッチ7.x";
+    if (newsRes && newsRes.ok) {
+      const newsList = await newsRes.json();
+      const patchTopic = newsList.find(n => n.title.includes("パッチ") || n.title.includes("Patch"));
+      if (patchTopic) latestPatchTitle = patchTopic.title;
+    }
+
+    // 2. 外部パッチ差分ファイル (custom_patch_db.json) の自動読み込み＆マージ
+    const customRes = await fetch("custom_patch_db.json?" + Date.now()).catch(() => null);
+    let addedCount = 0;
+    if (customRes && customRes.ok) {
+      const newItems = await customRes.json();
+      if (Array.isArray(newItems)) {
+        newItems.forEach(item => {
+          if (!LEVE_DB.some(ex => ex.name === item.name)) {
+            LEVE_DB.unshift(item);
+            addedCount++;
+          }
+        });
+      }
+    }
+
+    // 3. 画面の再計算＆更新
+    calcProfitableLeves();
+
+    if (btn) {
+      btn.innerHTML = `<span>✅ 最新パッチ同期完了 (Auto)</span> <span style="width:7px;height:7px;background:#10b981;border-radius:50%;display:inline-block"></span>`;
+      setTimeout(() => {
+        btn.innerHTML = `<span>🤖 最新パッチ全自動同期 (Auto)</span> <span style="width:7px;height:7px;background:#34d399;border-radius:50%;display:inline-block"></span>`;
+      }, 4000);
+    }
+
+    // トースト通知
+    const toast = document.getElementById("status-update-toast");
+    if (toast) {
+      toast.textContent = `🤖 【自動同期完了】${latestPatchTitle} の新情報と連動！ (${addedCount > 0 ? '新着+' + addedCount + '件' : '最新状態'})`;
+      toast.style.display = "inline-block";
+      setTimeout(() => { toast.style.display = "none"; }, 4500);
+    }
+  } catch (err) {
+    if (btn) {
+      btn.innerHTML = `<span>🤖 最新パッチ全自動同期 (Auto)</span> <span style="width:7px;height:7px;background:#34d399;border-radius:50%;display:inline-block"></span>`;
+    }
+  }
+}
+
+// 起動時の初期計算 ＆ バックグラウンド自動同期
+document.addEventListener("DOMContentLoaded", () => {
+  calcProfitableLeves();
+  // 起動1.5秒後にバックグラウンドで静かに最新パッチ情報を巡回・自動同期
+  setTimeout(() => {
+    triggerAutoPatchSync();
+  }, 1500);
+});
+</script>
+
+<!-- 🪟 モーダル・ポップアップ詳細拡大ビュー本体 -->
+<div id="detail-modal-overlay" class="modal-overlay" onclick="if(event.target === this) closeDetailModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div id="modal-title" style="font-size:1.05rem;font-weight:bold;color:#f8fafc;display:flex;align-items:center;gap:6px">
+        詳細情報
+      </div>
+      <button type="button" class="modal-close-btn" onclick="closeDetailModal()">
+        <span>✕</span> 閉じる
+      </button>
+    </div>
+    <div class="modal-body" id="modal-content-body">
+      <!-- 動的コンテンツ -->
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

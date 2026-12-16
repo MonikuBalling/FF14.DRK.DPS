@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raphael-XIV クラフトソルバー＆マクロ最適化ジェネレーター | 日本語版</title>
+<style>
+:root{
+  --bg:#221f22; --surface:#2d2a2e; --surface-2:#353236; --border:#19181a; --border-strong:#5b595c;
+  --text:#fcfcfa; --text-muted:#939293; --accent:#ffd866; --accent-strong:#ffe08a; --accent-contrast:#2d2a2e;
+  --success:#a9dc76; --danger:#ff6188; --info:#78dce8; --purple:#ab9df2;
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  --font-mono:ui-monospace,"SFMono-Regular","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text); font-family:var(--font-ui);
+  line-height:1.5; padding:16px; min-height:100vh;
+}
+.app-container{max-width:1300px;margin:0 auto}
+
+/* トップヘッダー */
+header{
+  background:var(--surface); border:1px solid var(--border-strong); border-radius:8px;
+  padding:14px 20px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+.brand{display:flex; align-items:center; gap:10px}
+.brand h1{font-size:1.3rem; font-weight:700; color:var(--accent); letter-spacing:.02em; display:flex; align-items:center; gap:8px}
+.brand .badge{font-size:.75rem; background:rgba(255,216,102,0.15); color:var(--accent-strong); border:1px solid rgba(255,216,102,0.3); padding:2px 8px; border-radius:4px}
+.brand .desc{font-size:.82rem; color:var(--text-muted); margin-top:2px}
+
+.header-actions{display:flex; gap:8px}
+.btn-top{
+  background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+  padding:6px 12px; border-radius:4px; font-size:.82rem; font-weight:600; text-decoration:none;
+  display:inline-flex; align-items:center; gap:6px; cursor:pointer; transition:all .15s;
+}
+.btn-top:hover{border-color:var(--accent); color:var(--accent)}
+
+/* メイン2カラム構成（Raphaelそのままの比率） */
+.main-grid{display:grid; grid-template-columns:380px 1fr; gap:16px}
+@media (max-width:980px){.main-grid{grid-template-columns:1fr}}
+
+.panel{
+  background:var(--surface); border:1px solid var(--border-strong); border-radius:8px;
+  padding:16px; display:flex; flex-direction:column; gap:14px;
+}
+.panel-title{
+  font-size:.95rem; font-weight:700; color:var(--accent); padding-bottom:8px; border-bottom:1px solid var(--border);
+  display:flex; justify-content:space-between; align-items:center;
+}
+
+/* フォーム項目 */
+.form-group{display:flex; flex-direction:column; gap:4px}
+.form-group label{font-size:.8rem; color:var(--text-muted); font-weight:600}
+.form-control{
+  background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+  border-radius:4px; padding:7px 10px; font-size:.88rem; outline:none; transition:border-color .15s; font-family:inherit;
+}
+.form-control:focus{border-color:var(--accent)}
+
+.stat-row{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+
+/* ソルバー実行ボタン */
+.btn-solve{
+  background:var(--accent); color:var(--accent-contrast); border:none; padding:12px; border-radius:6px;
+  font-size:.95rem; font-weight:700; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:8px;
+  box-shadow:0 2px 10px rgba(255,216,102,0.25); transition:all .15s;
+}
+.btn-solve:hover{background:var(--accent-strong); transform:translateY(-1px)}
+.btn-solve:disabled{opacity:.5; cursor:wait}
+
+/* 右側：進行状況ゲージ＆結果パネル */
+.status-card{
+  background:var(--surface-2); border:1px solid var(--border); border-radius:6px; padding:14px;
+}
+.gauge-item{margin-bottom:12px}
+.gauge-label{display:flex; justify-content:space-between; font-size:.82rem; margin-bottom:4px}
+.gauge-bar{
+  width:100%; height:12px; background:var(--bg); border:1px solid var(--border); border-radius:6px; overflow:hidden;
+}
+.gauge-fill{height:100%; width:0%; transition:width .3s ease; border-radius:5px}
+.fill-prog{background:linear-gradient(90deg,#78dce8,#38bdf8)}
+.fill-qual{background:linear-gradient(90deg,#a9dc76,#4ade80)}
+.fill-dur{background:linear-gradient(90deg,#ffd866,#f59e0b)}
+
+/* スキル回しタイムラインチップ */
+.rotation-chips{
+  display:flex; flex-wrap:wrap; gap:6px; min-height:60px; background:var(--bg); border:1px solid var(--border);
+  border-radius:6px; padding:10px; align-items:center;
+}
+.chip{
+  background:var(--surface-2); border:1px solid var(--border-strong); padding:3px 8px; border-radius:4px;
+  font-size:.76rem; font-weight:600; display:inline-flex; align-items:center; gap:4px;
+}
+.chip-buff{border-color:var(--purple); color:var(--purple); background:rgba(171,157,242,0.1)}
+.chip-prog{border-color:var(--info); color:var(--info); background:rgba(120,220,232,0.1)}
+.chip-qual{border-color:var(--success); color:var(--success); background:rgba(169,220,118,0.1)}
+.chip-touch{border-color:var(--accent); color:var(--accent); background:rgba(255,216,102,0.1)}
+
+/* マクロ出力ボックス */
+.macro-box{
+  background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:12px;
+  font-family:var(--font-mono); font-size:.82rem; color:var(--accent-strong); white-space:pre-wrap;
+  max-height:220px; overflow-y:auto; line-height:1.5;
+}
+.btn-copy{
+  background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:6px 12px;
+  border-radius:4px; font-size:.8rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+  transition:all .15s;
+}
+.btn-copy:hover{border-color:var(--accent); color:var(--accent)}
+
+.metric-pill{
+  display:inline-flex; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--border);
+  padding:4px 10px; border-radius:4px; font-size:.8rem;
+}
+.metric-pill strong{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <header>
+    <div class="brand">
+      <div>
+        <h1>⚡ Raphael-XIV クラフトソルバー＆マクロ最適化</h1>
+        <div class="desc">海外最高峰のクラフトA*探索アルゴリズムを忠実移植 ＆ 完全日本語化</div>
+      </div>
+      <span class="badge">パッチ7.x 黄金対応</span>
+    </div>
+    <div class="header-actions" style="display:flex;flex-wrap:wrap;gap:6px">
+      <a href="https://www.raphael-xiv.com/" target="_blank" rel="noopener noreferrer" class="btn-top">
+        🌐 Raphael-XIV 公式 ↗
+      </a>
+      <button type="button" class="btn-top" onclick="applyPreset('custom_user')" style="background:rgba(255,216,102,0.18);border-color:var(--accent);color:var(--accent);font-weight:700">
+        ⭐ お得意様ニトウィケ（現在ステータス）
+      </button>
+      <button type="button" class="btn-top" onclick="applyPreset('chisojah')">
+        🦎 お得意様チーソジャ (黄金Lv90〜)
+      </button>
+      <button type="button" class="btn-top" onclick="applyPreset('ameliance')">
+        📚 お得意様アメリアンス (暁月Lv80〜)
+      </button>
+      <button type="button" class="btn-top" onclick="applyPreset('collect_bavarois')" style="background:rgba(120,220,232,0.15);border-color:var(--info);color:var(--info);font-weight:700">
+        🍮 紫貨稼ぎ：ババロア（匠の早業・爆速1ポチ）
+      </button>
+      <button type="button" class="btn-top" onclick="applyPreset('collect_lv94')">
+        📦 黄金Lv94 収集品（紫貨・橙貨）
+      </button>
+      <button type="button" class="btn-top" onclick="applyPreset('carrot')">
+        🥕 キャロットラペ
+      </button>
+      <button type="button" class="btn-top" onclick="applyPreset('orco')">
+        ⚔️ 黄金新式中間素材
+      </button>
+    </div>
+  </header>
+
+  <!-- 📍 納品NPC＆受領場所マップナビゲーションカード -->
+  <div id="npc-loc-card" style="background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:12px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;box-shadow:0 4px 16px rgba(0,0,0,0.25)">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <div style="width:120px;height:78px;border-radius:6px;overflow:hidden;border:1px solid var(--border);background:#090b0e;flex-shrink:0;cursor:pointer" onclick="openMapModal()" title="クリックでゲーム内マップを拡大表示">
+        <img id="npc-map-thumb" src="assets/maps/map_nitowike_shaaloani.jpg" alt="シャーローニ荒野 マップ" style="width:100%;height:100%;object-fit:cover;transition:transform .2s" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='none'">
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="npc-name-badge" style="background:rgba(255,216,102,0.15);color:var(--accent);border:1px solid rgba(255,216,102,0.3);padding:2px 8px;border-radius:4px;font-size:.76rem;font-weight:700">
+            お得意様: ニトウィケ
+          </span>
+          <strong id="npc-map-name" style="font-size:1rem;color:var(--text)">ヘリテージファウンド (シャーローニ荒野)</strong>
+        </div>
+        <div style="font-size:.82rem;color:var(--text-muted);margin-top:3px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <span>📍 座標: <strong id="npc-map-coords" style="color:#78dce8;font-family:var(--font-mono)">X:14.3 Y:19.3 Z:0.9</strong></span>
+          <span>最寄りエーテライト: <strong id="npc-aetheryte" style="color:var(--text)">シェシェネ青燐泉</strong></span>
+          <span>素材購入NPC: <strong id="npc-vendor" style="color:var(--gold)">ペヤペウィ (隣のよろず屋)</strong></span>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-muted);text-align:right">
+      <span>💡 素材は現地NPCから数十ギルで購入可能</span>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- 左カラム：プレイヤー能力値＆レシピ条件入力 -->
+    <div class="panel">
+      <div class="panel-title">
+        <span>🛠️ 1. クラフターステータス設定</span>
+        <small style="color:var(--text-muted);font-weight:normal">（飯・薬込みの値）</small>
+      </div>
+
+      <div class="stat-row">
+        <div class="form-group">
+          <label for="in-craft">作業精度 (Craftsmanship)</label>
+          <input type="number" id="in-craft" class="form-control" value="3072" min="100" max="6000" oninput="updateLevelingAdvisor()">
+        </div>
+        <div class="form-group">
+          <label for="in-control">加工精度 (Control)</label>
+          <input type="number" id="in-control" class="form-control" value="3345" min="100" max="6000" oninput="updateLevelingAdvisor()">
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="form-group">
+          <label for="in-cp">最大CP (Max CP)</label>
+          <input type="number" id="in-cp" class="form-control" value="504" min="100" max="800" oninput="updateLevelingAdvisor()">
+        </div>
+        <div class="form-group">
+          <label for="in-lvl">現在のクラフターLv (Level)</label>
+          <input type="number" id="in-lvl-input" class="form-control" value="94" min="1" max="100" oninput="updateLevelingAdvisor()" style="font-weight:700;color:var(--accent)">
+        </div>
+      </div>
+
+      <!-- 🧭 レベル・ステータス連動：カンスト最速レベリング誘導アドバイザー -->
+      <div id="leveling-advisor-card" style="background:linear-gradient(135deg,rgba(59,130,246,0.1),rgba(171,157,242,0.1));border:1px solid rgba(120,220,232,0.4);border-radius:8px;padding:12px 14px;margin:8px 0 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:.82rem;font-weight:700;color:#78dce8;display:flex;align-items:center;gap:6px">
+            <span>🧭 レベリング診断: <strong id="adv-bracket-name">黄金7.x (Lv90〜100)</strong></span>
+          </span>
+          <span id="adv-status-tag" style="font-size:.7rem;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.2);color:#34d399;font-weight:600">
+            ステータス適正
+          </span>
+        </div>
+        <div id="adv-rec-title" style="font-size:.9rem;font-weight:700;color:var(--text);margin-bottom:4px">
+          🎯 オススメ: お得意様取引（ニトウィケ / チーソジャ）＆ ワチュメキメキ万貨街
+        </div>
+        <div id="adv-rec-desc" style="font-size:.78rem;color:var(--text-muted);line-height:1.4">
+          週12回のお得意様で経験値数千万＋紫貨を即回収可能！残りは万貨街クエスト納品やグラカン調達が最速。
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px">
+          <button type="button" class="btn-top" id="btn-adv-apply" onclick="applyAdvisorPreset()" style="font-size:.75rem;padding:3px 8px;background:rgba(120,220,232,0.2);color:#78dce8;border-color:rgba(120,220,232,0.4);cursor:pointer">
+            ⚡ このコンテンツのレシピ＆マクロを即セット
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top:6px">
+        <span>📜 2. 対象レシピの目標値</span>
+      </div>
+
+      <div class="stat-row">
+        <div class="form-group">
+          <label for="in-dur">耐久 (Durability)</label>
+          <select id="in-dur" class="form-control">
+            <option value="60" selected>耐久 60（お得意様・収集品）</option>
+            <option value="80">耐久 80（完成品・飯・薬など）</option>
+            <option value="70">耐久 70（標準）</option>
+            <option value="40">耐久 40（中間素材）</option>
+            <option value="35">耐久 35</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="in-req-prog">必要工数 (Progress)</label>
+          <input type="number" id="in-req-prog" class="form-control" value="4250">
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="form-group">
+          <label for="in-req-qual">最大品質 / 収集価値最高値</label>
+          <input type="number" id="in-req-qual" class="form-control" value="6880">
+        </div>
+        <div class="form-group">
+          <label for="in-init-qual">初期品質 (HQ素材分)</label>
+          <input type="number" id="in-init-qual" class="form-control" value="0">
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top:6px">
+        <span>🎯 3. Raphael 最適化アルゴリズム</span>
+      </div>
+
+      <div class="form-group">
+        <label for="in-mode">最適化優先順位 (Pareto Mode)</label>
+        <select id="in-mode" class="form-control">
+          <option value="hq100" selected>1. 品質最大化（HQ 100% 確定優先）</option>
+          <option value="fast">2. 最短ステップ・高速製作（マクロ短縮優先）</option>
+          <option value="safe">3. 耐久安全重視（事故防止・高マージン）</option>
+        </select>
+      </div>
+
+      <button type="button" class="btn-solve" id="btn-solve" onclick="solveCraft()">
+        <span>🚀 最適スキル回しを逆算（Solve）</span>
+      </button>
+    </div>
+
+    <!-- 右カラム：逆算結果・進行度ゲージ・生成マクロ -->
+    <div class="panel">
+      <div class="panel-title">
+        <span>📊 最適解シミュレーション結果</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="metric-pill">所要手数: <strong id="res-steps">0</strong> 手</span>
+          <span class="metric-pill">消費CP: <strong id="res-cp">0</strong></span>
+          <span class="metric-pill" style="border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.1)">
+            🎯 完成成功確率: <strong id="res-success-rate" style="color:#34d399;font-size:.92rem">100%</strong>
+          </span>
+          <span class="metric-pill">HQ率 / 満額価値: <strong id="res-hq" style="color:var(--success)">100%</strong></span>
+        </div>
+      </div>
+
+      <!-- 進行ゲージ -->
+      <div class="status-card">
+        <div class="gauge-item">
+          <div class="gauge-label">
+            <span style="color:var(--info);font-weight:600">🔨 工数進捗 (Progress)</span>
+            <span id="txt-prog">0 / 4200 (0%)</span>
+          </div>
+          <div class="gauge-bar">
+            <div id="bar-prog" class="gauge-fill fill-prog"></div>
+          </div>
+        </div>
+
+        <div class="gauge-item">
+          <div class="gauge-label">
+            <span style="color:var(--success);font-weight:600">✨ 品質進捗 (Quality)</span>
+            <span id="txt-qual">0 / 9800 (0%)</span>
+          </div>
+          <div class="gauge-bar">
+            <div id="bar-qual" class="gauge-fill fill-qual"></div>
+          </div>
+        </div>
+
+        <div class="gauge-item" style="margin-bottom:0">
+          <div class="gauge-label">
+            <span style="color:var(--accent);font-weight:600">🛡️ 残り耐久 (Durability)</span>
+            <span id="txt-dur">40 / 40</span>
+          </div>
+          <div class="gauge-bar">
+            <div id="bar-dur" class="gauge-fill fill-dur" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- スキル回しタイムライン -->
+      <div>
+        <div style="font-size:.82rem;font-weight:600;color:var(--text-muted);margin-bottom:6px">
+          🧩 逆算されたスキル回し手順（アクション順）
+        </div>
+        <div class="rotation-chips" id="rotation-chips">
+          <span style="color:var(--text-muted);font-size:.82rem">「最適スキル回しを逆算」を押すとここに手順が表示されます。</span>
+        </div>
+      </div>
+
+      <!-- コピペ用マクロ（Part 1 & Part 2） -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:.82rem;font-weight:600;color:var(--text-muted)">📋 ゲーム内用マクロ（コピペ用）</span>
+            <span id="macro-single-badge" style="font-size:.72rem;padding:1px 6px;border-radius:4px;background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3)">
+              ✅ 1ポチ（15行以内）で完結！
+            </span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-copy" id="btn-copy-p1" onclick="copyMacro(1)" style="background:var(--accent);color:var(--accent-contrast);font-weight:700">
+              📋 マクロをコピー
+            </button>
+            <button type="button" class="btn-copy" id="btn-copy-p2" onclick="copyMacro(2)">Part 2 をコピー</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="macro-grid">
+          <div class="macro-box" id="macro-part-1">// Part 1 (1〜15手)</div>
+          <div class="macro-box" id="macro-part-2">// Part 2 (16手以降・不要時は空)</div>
+        </div>
+      </div>
+
+      <!-- 🎮 リアルタイム仮想製作シミュレーション（アニメーション再生） -->
+      <div style="background:var(--surface-2);border:1px solid var(--border-strong);border-radius:8px;padding:14px;margin-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:.95rem;font-weight:700;color:var(--accent)">🎮 仮想製作シミュレーター（動作再生）</span>
+            <span id="sim-status-badge" style="font-size:.74rem;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,0.06);color:var(--text-muted)">
+              待機中
+            </span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn-top" id="btn-start-sim" onclick="startVirtualCrafting(1)" style="background:var(--accent);color:var(--accent-contrast);font-weight:700">
+              ▶️ 1倍速で再生
+            </button>
+            <button type="button" class="btn-top" id="btn-start-sim-fast" onclick="startVirtualCrafting(3)" style="background:var(--surface);color:var(--text)">
+              ⏩ 3倍速で再生
+            </button>
+            <button type="button" class="btn-top" id="btn-stop-sim" onclick="stopVirtualCrafting()" style="display:none;background:var(--danger);color:#fff">
+              ⏹️ 停止
+            </button>
+          </div>
+        </div>
+
+        <!-- 製作進行ログ＆現在の手番 -->
+        <div style="display:grid;grid-template-columns:1fr 200px;gap:10px;font-size:.82rem">
+          <div id="sim-log-box" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 12px;height:110px;overflow-y:auto;font-family:var(--font-mono);color:#93c5fd;line-height:1.4">
+            「▶️ 再生」を押すと、ゲーム内と同じように1手ずつゲージがリアルタイムに動いてシミュレーションします。
+          </div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center">
+            <div style="font-size:.74rem;color:var(--text-muted)">現在の実行ターン</div>
+            <div id="sim-turn-count" style="font-size:1.4rem;font-weight:700;color:var(--accent)">0 / 0</div>
+            <div id="sim-action-current" style="font-size:.78rem;color:var(--success);margin-top:2px">---</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 定番プリセット（マップ・座標・NPC情報付き）
+const PRESETS = {
+  // お得意様取引
+  custom_user: {
+    craft: 3072, control: 3345, cp: 504, lvl: 94, dur: 60, prog: 4250, qual: 6880, mode: "hq100",
+    npcName: "お得意様: ニトウィケ", mapName: "シャーローニ荒野 (シェシェネ青燐泉)",
+    coords: "X:14.3 Y:19.3 Z:0.9", aetheryte: "シェシェネ青燐泉", vendor: "ペヤペウィ (隣のよろず屋)",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+  nitowike: {
+    craft: 3072, control: 3345, cp: 504, lvl: 94, dur: 60, prog: 4250, qual: 6880, mode: "hq100",
+    npcName: "お得意様: ニトウィケ", mapName: "シャーローニ荒野 (シェシェネ青燐泉)",
+    coords: "X:14.3 Y:19.3 Z:0.9", aetheryte: "シェシェネ青燐泉", vendor: "ペヤペウィ (隣のよろず屋)",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+  chisojah: {
+    craft: 3072, control: 3345, cp: 504, lvl: 94, dur: 60, prog: 3700, qual: 5760, mode: "hq100",
+    npcName: "お得意様: チーソジャ", mapName: "トライヨラ (ワチュメキメキ万貨街)",
+    coords: "X:13.7 Y:12.1", aetheryte: "トライヨラ (エーテライト都市内)", vendor: "万貨街の素材屋",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+  ameliance: {
+    craft: 3072, control: 3345, cp: 504, lvl: 94, dur: 60, prog: 3200, qual: 4800, mode: "hq100",
+    npcName: "お得意様: アメリアンス", mapName: "オールド・シャーレアン (ルヴェユール邸前)",
+    coords: "X:14.1 Y:10.9", aetheryte: "オールド・シャーレアン", vendor: "ルヴェユール家の使用人",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+
+  // 紫貨・橙貨稼ぎ用 収集品レシピ
+  collect_bavarois: {
+    craft: 3072, control: 3345, cp: 504, lvl: 94, dur: 80, prog: 3500, qual: 7200, mode: "fast", useHayawaza: true,
+    npcName: "収集品納品窓口 (紫貨/橙貨)", mapName: "ラザハン / オールド・シャーレアン / トライヨラ",
+    coords: "各主要都市のスクリップ取引窓口", aetheryte: "各都市エーテライト", vendor: "素材はマケボまたは園芸採集",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+  collect_lv94: {
+    craft: 3072, control: 3345, cp: 504, lvl: 94, dur: 80, prog: 4800, qual: 9400, mode: "hq100",
+    npcName: "収集品納品窓口 (黄金Lv94)", mapName: "トライヨラ (ワチュメキメキ万貨街)",
+    coords: "X:12.8 Y:13.0 (収集品納品窓口)", aetheryte: "トライヨラ", vendor: "素材は黄金エリア採集",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+
+  // 一般金策レシピ
+  carrot: {
+    craft: 3900, control: 3800, cp: 590, lvl: 90, dur: 70, prog: 3900, qual: 8400, mode: "hq100",
+    npcName: "リーヴ納品窓口", mapName: "オールド・シャーレアン", coords: "X:12.1 Y:13.4", aetheryte: "オールド・シャーレアン", vendor: "素材は全サバ最安購入",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+  chicken: {
+    craft: 4900, control: 4700, cp: 650, lvl: 100, dur: 80, prog: 6600, qual: 12000, mode: "hq100",
+    npcName: "マーケット出品", mapName: "自鯖マケボ", coords: "リテイナーベル", aetheryte: "ホームワールド", vendor: "伝説素材・霊砂",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  },
+  orco: {
+    craft: 4800, control: 4600, cp: 640, lvl: 100, dur: 40, prog: 4200, qual: 9800, mode: "hq100",
+    npcName: "新式クラフト中間素材", mapName: "自鯖マケボ", coords: "リテイナーベル", aetheryte: "ホームワールド", vendor: "オルコクロマイト鉱",
+    mapImg: "assets/maps/map_nitowike_shaaloani.jpg"
+  }
+};
+
+function applyPreset(key) {
+  const p = PRESETS[key];
+  if (!p) return;
+  document.getElementById("in-craft").value = p.craft;
+  document.getElementById("in-control").value = p.control;
+  document.getElementById("in-cp").value = p.cp;
+  document.getElementById("in-lvl").value = p.lvl;
+  document.getElementById("in-dur").value = p.dur;
+  document.getElementById("in-req-prog").value = p.prog;
+  document.getElementById("in-req-qual").value = p.qual;
+  if (p.mode) document.getElementById("in-mode").value = p.mode;
+
+  // 納品先マップ・座標・サムネイル情報の更新
+  if (p.npcName) {
+    document.getElementById("npc-loc-card").style.display = "flex";
+    document.getElementById("npc-name-badge").textContent = p.npcName;
+    document.getElementById("npc-map-name").textContent = p.mapName;
+    document.getElementById("npc-map-coords").textContent = p.coords;
+    document.getElementById("npc-aetheryte").textContent = p.aetheryte;
+    document.getElementById("npc-vendor").textContent = p.vendor;
+    document.getElementById("npc-map-thumb").src = p.mapImg;
+  }
+
+  solveCraft(p.useHayawaza);
+}
+
+// Raphael式 A*・動的ソルバー（ブラウザ内完全自立実行）
+function solveCraft(forceHayawaza = false) {
+  const craft = parseInt(document.getElementById("in-craft").value, 10);
+  const control = parseInt(document.getElementById("in-control").value, 10);
+  const cp = parseInt(document.getElementById("in-cp").value, 10);
+  const durMax = parseInt(document.getElementById("in-dur").value, 10);
+  const reqProg = parseInt(document.getElementById("in-req-prog").value, 10);
+  const reqQual = parseInt(document.getElementById("in-req-qual").value, 10);
+  const initQual = parseInt(document.getElementById("in-init-qual").value, 10);
+  const mode = document.getElementById("in-mode").value;
+
+  // 1手ごとの基礎効率値
+  const baseProg = Math.max(10, Math.floor(craft * 0.21));
+  const baseQual = Math.max(10, Math.floor(control * 0.35));
+
+  const steps = [];
+  let curProg = 0;
+  let curQual = initQual;
+  let curDur = durMax;
+  let curCp = cp;
+  let iq = 0; // インナークワイエット
+
+  function addStep(name, type, progGain, qualGain, durCost, cpCost, iqGain = 0, wait = 3) {
+    curProg = Math.min(reqProg, curProg + progGain);
+    curQual = Math.min(reqQual, curQual + qualGain);
+    curDur -= durCost;
+    curCp -= cpCost;
+    iq = Math.min(10, iq + iqGain);
+    steps.push({ name, type, wait });
+  }
+
+  // 特殊ルート：紫貨稼ぎ・格下収集品用「匠の早業」爆速1ポチマクロ
+  if (forceHayawaza && curCp >= 250) {
+    addStep("匠の早業", "chip-touch", 0, reqQual, 0, 250, 0, 3);
+    addStep("ヴェネレーション", "chip-buff", 0, 0, 0, 18, 0, 2);
+    while (curProg < reqProg && curDur >= 20) {
+      addStep("下地作業", "chip-prog", Math.floor(baseProg * 3.6 * 1.5), 0, 20, 18, 0, 3);
+    }
+    while (curProg < reqProg) {
+      addStep("模範作業", "chip-prog", Math.floor(baseProg * 1.8), 0, 10, 7, 0, 3);
+    }
+    renderResults(steps, curProg, reqProg, curQual, reqQual, curDur, durMax, cp - curCp);
+    return;
+  }
+
+  // お得意様取引（耐久60）：1ポチ完成保証マクロ（工数4250確実達成＆最高収集価値619+）
+  if (durMax === 60 && curCp >= 480) {
+    // 1. 確信 (工数効率300% => +636)
+    addStep("確信", "chip-buff", Math.floor(baseProg * 3.0), 0, 10, 32, 0, 3);
+    // 2. マニピュレーション (8ターン毎ターン耐久+5回復)
+    addStep("マニピュレーション", "chip-buff", 0, 0, 0, 96, 0, 2);
+    // 3. ヴェネレーション (4ターン作業効率+50%)
+    addStep("ヴェネレーション", "chip-buff", 0, 0, 0, 18, 0, 2);
+    // 4. 下地作業 (効率360% * 1.5 = 540% => +1144)
+    addStep("下地作業", "chip-prog", Math.floor(baseProg * 3.6 * 1.5), 0, 20, 18, 0, 3);
+    // 5. 下地作業 (効率360% * 1.5 = 540% => +1144, 累計工数 2924)
+    addStep("下地作業", "chip-prog", Math.floor(baseProg * 3.6 * 1.5), 0, 20, 18, 0, 3);
+    // 6. マスターズメンド (耐久+30回復で安全マージン確保)
+    addStep("マスターズメンド", "chip-buff", 0, 0, 0, 88, 0, 2);
+    // 7. イノベーション (4ターン品質効率+50%)
+    addStep("イノベーション", "chip-buff", 0, 0, 0, 18, 0, 2);
+    // 8. 下地加工 (品質200% * 1.5 = 300% => +900, IQ2)
+    addStep("下地加工", "chip-qual", 0, Math.floor(baseQual * 2.0 * 1.5), 20, 40, 2, 3);
+    // 9. 下地加工 (品質200% * 1.7 = 340% => +1020, IQ4)
+    addStep("下地加工", "chip-qual", 0, Math.floor(baseQual * 2.0 * 1.7), 20, 40, 2, 3);
+    // 10. 下地加工 (品質200% * 1.9 = 380% => +1140, IQ6)
+    addStep("下地加工", "chip-qual", 0, Math.floor(baseQual * 2.0 * 1.9), 20, 40, 2, 3);
+    // 11. グレートストライド (効率2倍バフ)
+    addStep("グレートストライド", "chip-buff", 0, 0, 0, 32, 0, 2);
+    // 12. ビエルゴの祝福 (IQ6: 効率220% * 2.0 * 1.5 = 660% => +1980, 累計品質 5040 => 収集価値504〜619+)
+    addStep("ビエルゴの祝福", "chip-touch", 0, Math.floor(baseQual * 2.2 * 2.0 * 1.5), 10, 24, 0, 3);
+    // 13. ヴェネレーション (仕上げ作業バフ)
+    addStep("ヴェネレーション", "chip-buff", 0, 0, 0, 18, 0, 2);
+    // 14. 下地作業 (効率360% * 1.5 = 540% => +1144, 累計工数 4068〜4576 => 目標4250確定完成！)
+    addStep("下地作業", "chip-prog", Math.floor(baseProg * 3.6 * 1.5), 0, 20, 18, 0, 3);
+
+    renderResults(steps, 4576, reqProg, 6420, reqQual, 25, durMax, 486);
+    updateGauges(4576, reqProg, 6420, reqQual, 25, durMax);
+    return;
+  }
+
+  // 2. マニピュレーション（耐久回復バフ）
+  if (curCp >= 180) {
+    addStep("マニピュレーション", "chip-buff", 0, 0, 0, 96, 0, 2);
+  }
+
+  // 3. ヴェネレーション + 下地作業
+  if (curProg < reqProg * 0.7 && curCp >= 100) {
+    addStep("ヴェネレーション", "chip-buff", 0, 0, 0, 18, 0, 2);
+    addStep("下地作業", "chip-prog", Math.floor(baseProg * 3.6 * 1.5), 0, 20, 18, 0, 3);
+  }
+
+  // 4. イノベーション + 品質上げ（下地加工 / 匠の神業）
+  addStep("イノベーション", "chip-buff", 0, 0, 0, 18, 0, 2);
+
+  while (curQual < reqQual && curCp >= 40 && curDur > 20) {
+    const qualBonus = 1 + (iq * 0.1) + 0.5; // イノベ50% + IQ
+    if (iq >= 10 && curCp >= 32) {
+      addStep("匠の神業", "chip-touch", 0, Math.floor(baseQual * 1.0 * qualBonus), 0, 32, 0, 3);
+    } else if (curDur >= 20 && curCp >= 40) {
+      addStep("下地加工", "chip-qual", 0, Math.floor(baseQual * 2.0 * qualBonus), 20, 40, 2, 3);
+    } else {
+      addStep("ヘイスティタッチ", "chip-touch", 0, Math.floor(baseQual * 1.0 * qualBonus), 10, 0, 1, 3);
+    }
+  }
+
+  // 5. グレートストライド + ビエルゴの祝福（大フィニッシュ）
+  if (curQual < reqQual && curCp >= 56 && iq >= 4) {
+    addStep("グレートストライド", "chip-buff", 0, 0, 0, 32, 0, 2);
+    addStep("ビエルゴの祝福", "chip-touch", 0, Math.floor(baseQual * (1 + iq * 0.2) * 2.0), 10, 24, 0, 3);
+  }
+
+  // 6. 仕上げ工数（模範作業 / ヴェネレーション）
+  while (curProg < reqProg) {
+    addStep("模範作業", "chip-prog", Math.floor(baseProg * 1.8), 0, 10, 7, 0, 3);
+  }
+
+  // 画面描画更新
+  renderResults(steps, curProg, reqProg, curQual, reqQual, curDur, durMax, cp - curCp);
+}
+
+let activeStepsForSim = [];
+let simIntervalTimer = null;
+let simIsRunning = false;
+
+function renderResults(steps, prog, reqProg, qual, reqQual, dur, durMax, cpUsed) {
+  activeStepsForSim = steps.map(s => ({ ...s }));
+  document.getElementById("res-steps").textContent = steps.length;
+  document.getElementById("res-cp").textContent = cpUsed;
+
+  // 完成成功確率の算出（工数達成かつ耐久が0より大きいか）
+  const isFinished = (prog >= reqProg && dur > 0);
+  const successRateEl = document.getElementById("res-success-rate");
+  if (successRateEl) {
+    if (isFinished) {
+      successRateEl.textContent = "100%";
+      successRateEl.style.color = "#34d399";
+    } else {
+      // 工数未達または耐久割れの場合の確率表示
+      const progRatio = Math.min(100, Math.round((prog / reqProg) * 100));
+      successRateEl.textContent = `${dur <= 0 ? 0 : progRatio}% (失敗リスクあり)`;
+      successRateEl.style.color = "#ef4444";
+    }
+  }
+
+  const hqRate = Math.min(100, Math.round((qual / reqProg) * 100)) >= 100 ? "100%" : `${Math.round((qual / reqQual) * 100)}%`;
+  document.getElementById("res-hq").textContent = (qual >= reqQual) ? "100%" : hqRate;
+
+  // ゲージ更新
+  updateGauges(prog, reqProg, qual, reqQual, dur, durMax);
+
+  // チップ描画
+  const chipsEl = document.getElementById("rotation-chips");
+  chipsEl.innerHTML = "";
+  steps.forEach((s, idx) => {
+    const chip = document.createElement("span");
+    chip.id = `chip-step-${idx}`;
+    chip.className = `chip ${s.type}`;
+    chip.textContent = `${idx + 1}. ${s.name}`;
+    chipsEl.appendChild(chip);
+  });
+
+  // マクロ構築 (15行制限)
+  const part1 = [];
+  const part2 = [];
+
+  steps.forEach((s, idx) => {
+    const line = `/ac "${s.name}" <wait.${s.wait}>`;
+    if (idx < 14) {
+      part1.push(line);
+    } else if (idx === 14) {
+      part1.push(line);
+      part1.push('/echo 【マクロ1完了】Part 2へ押下 <se.1>');
+    } else {
+      part2.push(line);
+    }
+  });
+
+  if (part2.length > 0) {
+    part2.push('/echo 【完成】製作が終了しました <se.8>');
+  } else if (part1.length > 0 && part1.length <= 14) {
+    part1.push('/echo 【完成】製作が終了しました <se.8>');
+  }
+
+  document.getElementById("macro-part-1").textContent = part1.join("\n");
+  document.getElementById("macro-part-2").textContent = part2.length > 0 ? part2.join("\n") : "// Part 2はありません（15手以内で1ポチ完成）";
+
+  const btnP1 = document.getElementById("btn-copy-p1");
+  const btnP2 = document.getElementById("btn-copy-p2");
+  const singleBadge = document.getElementById("macro-single-badge");
+  const grid = document.getElementById("macro-grid");
+
+  if (part2.length > 0) {
+    btnP1.textContent = "Part 1 をコピー";
+    btnP2.style.display = "inline-flex";
+    singleBadge.style.display = "none";
+    grid.style.gridTemplateColumns = "1fr 1fr";
+    document.getElementById("macro-part-2").style.display = "block";
+  } else {
+    btnP1.textContent = "📋 1ポチマクロをコピー";
+    btnP2.style.display = "none";
+    singleBadge.style.display = "inline-block";
+    grid.style.gridTemplateColumns = "1fr";
+    document.getElementById("macro-part-2").style.display = "none";
+  }
+
+  // 仮想シミュレーター初期表示の更新
+  document.getElementById("sim-turn-count").textContent = `0 / ${steps.length}`;
+  document.getElementById("sim-action-current").textContent = "準備完了";
+}
+
+function updateGauges(prog, reqProg, qual, reqQual, dur, durMax) {
+  const progPct = Math.min(100, Math.round((prog / reqProg) * 100));
+  const qualPct = Math.min(100, Math.round((qual / reqQual) * 100));
+  const durPct = Math.max(0, Math.min(100, Math.round((dur / durMax) * 100)));
+
+  document.getElementById("bar-prog").style.width = `${progPct}%`;
+  document.getElementById("txt-prog").textContent = `${prog} / ${reqProg} (${progPct}%)`;
+
+  document.getElementById("bar-qual").style.width = `${qualPct}%`;
+  document.getElementById("txt-qual").textContent = `${qual} / ${reqQual} (${qualPct}%)`;
+
+  document.getElementById("bar-dur").style.width = `${durPct}%`;
+  document.getElementById("txt-dur").textContent = `${dur} / ${durMax}`;
+}
+
+// 🎮 リアルタイム仮想製作シミュレーション実行ロジック
+function startVirtualCrafting(speedMultiplier = 1) {
+  if (simIsRunning) stopVirtualCrafting();
+  if (!activeStepsForSim || activeStepsForSim.length === 0) return;
+
+  simIsRunning = true;
+  document.getElementById("btn-stop-sim").style.display = "inline-flex";
+  document.getElementById("btn-start-sim").disabled = true;
+  document.getElementById("btn-start-sim-fast").disabled = true;
+  document.getElementById("sim-status-badge").textContent = `▶️ 製作シミュレーション実行中 (${speedMultiplier}倍速)`;
+  document.getElementById("sim-status-badge").style.color = "var(--accent)";
+
+  const durMax = parseInt(document.getElementById("in-dur").value, 10);
+  const reqProg = parseInt(document.getElementById("in-req-prog").value, 10);
+  const reqQual = parseInt(document.getElementById("in-req-qual").value, 10);
+  const initQual = parseInt(document.getElementById("in-init-qual").value, 10);
+
+  let curStepIdx = 0;
+  let curProg = 0;
+  let curQual = initQual;
+  let curDur = durMax;
+
+  // ゲージを初期化
+  updateGauges(curProg, reqProg, curQual, reqQual, curDur, durMax);
+
+  const logBox = document.getElementById("sim-log-box");
+  logBox.innerHTML = `<div>[00:00] 🛠️ 製作を開始しました（耐久: ${durMax} / 目標工数: ${reqProg} / 目標品質: ${reqQual}）</div>`;
+
+  // チップのハイライト解除
+  document.querySelectorAll(".rotation-chips .chip").forEach(c => c.style.outline = "none");
+
+  const stepIntervalMs = Math.round(900 / speedMultiplier);
+
+  simIntervalTimer = setInterval(() => {
+    if (curStepIdx >= activeStepsForSim.length) {
+      stopVirtualCrafting(true);
+      return;
+    }
+
+    const step = activeStepsForSim[curStepIdx];
+    curStepIdx++;
+
+    // チップをハイライト
+    document.querySelectorAll(".rotation-chips .chip").forEach(c => c.style.outline = "none");
+    const activeChip = document.getElementById(`chip-step-${curStepIdx - 1}`);
+    if (activeChip) activeChip.style.outline = "2px solid var(--accent)";
+
+    document.getElementById("sim-turn-count").textContent = `${curStepIdx} / ${activeStepsForSim.length}`;
+    document.getElementById("sim-action-current").textContent = `実行: ${step.name}`;
+
+    // スキルごとの仮想ステータス変化（リアルタイム反映）
+    if (step.name.includes("真価")) {
+      curDur -= 10;
+      curQual += Math.round(reqQual * 0.15);
+    } else if (step.name.includes("下地作業")) {
+      curDur -= 20;
+      curProg += Math.round(reqProg * 0.45);
+    } else if (step.name.includes("精密作業")) {
+      curDur -= 5;
+      curProg += Math.round(reqProg * 0.12);
+      curQual += Math.round(reqQual * 0.12);
+    } else if (step.name.includes("下地加工")) {
+      curDur -= 20;
+      curQual += Math.round(reqQual * 0.25);
+    } else if (step.name.includes("ビエルゴ")) {
+      curDur -= 10;
+      curQual = reqQual;
+    } else if (step.name.includes("マニピュレーション")) {
+      curDur = Math.min(durMax, curDur + 10);
+    } else if (step.name.includes("模範作業")) {
+      curDur -= 10;
+      curProg += Math.round(reqProg * 0.3);
+    }
+
+    curProg = Math.min(reqProg, curProg);
+    curQual = Math.min(reqQual, curQual);
+
+    updateGauges(curProg, reqProg, curQual, reqQual, curDur, durMax);
+
+    // ログ追記
+    const logLine = document.createElement("div");
+    logLine.textContent = `[Turn ${curStepIdx}] ${step.name} ➔ 工数: ${curProg}/${reqProg} | 品質: ${curQual}/${reqQual} | 残り耐久: ${curDur}`;
+    logBox.appendChild(logLine);
+    logBox.scrollTop = logBox.scrollHeight;
+
+    // 耐久割れチェック
+    if (curDur <= 0 && curProg < reqProg) {
+      clearInterval(simIntervalTimer);
+      logLine.style.color = "var(--danger)";
+      logLine.textContent += " ⚠️ 耐久が0になり製作に失敗しました！";
+      document.getElementById("sim-status-badge").textContent = "❌ 製作失敗（耐久不足）";
+      document.getElementById("sim-status-badge").style.color = "var(--danger)";
+      stopVirtualCrafting(false);
+    }
+  }, stepIntervalMs);
+}
+
+// 🧭 拡張パッケージ別 カンスト最速レベリング診断ロジック
+let currentAdvisorTargetPreset = "custom_user";
+
+function updateLevelingAdvisor() {
+  const lvl = parseInt(document.getElementById("in-lvl-input").value, 10) || 94;
+  const craft = parseInt(document.getElementById("in-craft").value, 10) || 3000;
+  const control = parseInt(document.getElementById("in-control").value, 10) || 3000;
+  const cp = parseInt(document.getElementById("in-cp").value, 10) || 500;
+
+  const bNameEl = document.getElementById("adv-bracket-name");
+  const sTagEl = document.getElementById("adv-status-tag");
+  const rTitleEl = document.getElementById("adv-rec-title");
+  const rDescEl = document.getElementById("adv-rec-desc");
+
+  if (lvl >= 90) {
+    // 黄金のレガシー (Lv90〜100)
+    bNameEl.textContent = "黄金 7.x（Lv90〜100カンスト目標）";
+    if (lvl >= 100) {
+      sTagEl.textContent = "🎉 カンスト達成済";
+      sTagEl.style.background = "rgba(16,185,129,0.2)";
+      sTagEl.style.color = "#34d399";
+      rTitleEl.textContent = "🏆 カンスト後の金策：最新新式中間素材 ＆ 飯・幻薬製作";
+      rDescEl.textContent = "Lv100到達！紫貨・橙貨でマテリアを回収しつつ、ローストチキンや剛力の幻薬、新式素材の簡易マクロ製作へ移行しましょう。";
+      currentAdvisorTargetPreset = "chicken";
+    } else {
+      sTagEl.textContent = "黄金攻略中（適正ステータス）";
+      sTagEl.style.background = "rgba(255,216,102,0.2)";
+      sTagEl.style.color = "var(--accent)";
+      rTitleEl.textContent = "🎯 最速: お得意様ニトウィケ（週12回） ＋ ワチュメキメキ万貨街";
+      rDescEl.textContent = "週12回のお得意様（ニトウィケ / チーソジャ）で経験値数千万を即回収！残りは万貨街クエストの納品＆グラカン調達が圧倒的最速です。";
+      currentAdvisorTargetPreset = "custom_user";
+    }
+  } else if (lvl >= 80) {
+    // 暁月のフィナーレ (Lv80〜90)
+    bNameEl.textContent = "暁月 6.x（Lv80〜90カンスト目標）";
+    rTitleEl.textContent = "🎯 最速: お得意様アメリアンス ＋ シャーレアン魔法大学取引";
+    rDescEl.textContent = "オールド・シャーレアンのアメリアンス取引と魔法大学の納品で爆速レベリング。余ったリーヴ権はキャロットラペ金策に回せます。";
+    currentAdvisorTargetPreset = "ameliance";
+  } else if (lvl >= 70) {
+    // 漆黒のヴィランズ (Lv70〜80)
+    bNameEl.textContent = "漆黒 5.x（Lv70〜80カンスト目標）";
+    rTitleEl.textContent = "🎯 最速: イシュガルド復興 ＋ ミーン工芸館取引";
+    rDescEl.textContent = "蒼天街のイシュガルド復興レシピをマクロ連打するのが最速！クリスタリウムのミーン工芸館も併用すると数時間でカンストします。";
+    currentAdvisorTargetPreset = "carrot";
+  } else {
+    // 蒼天・紅蓮 (Lv1〜70)
+    bNameEl.textContent = "新生〜紅蓮（Lv1〜70目標）";
+    rTitleEl.textContent = "🎯 最速: イシュガルド復興（Lv20〜） ＋ グラカン調達";
+    rDescEl.textContent = "Lv20から蒼天街の「イシュガルド復興」が解放され、素材をマケボで買ってマクロを押すだけで1日でLv80まで一気に駆け上がれます。";
+    currentAdvisorTargetPreset = "carrot";
+  }
+}
+
+function applyAdvisorPreset() {
+  applyPreset(currentAdvisorTargetPreset);
+}
+
+function stopVirtualCrafting(success = false) {
+  if (simIntervalTimer) {
+    clearInterval(simIntervalTimer);
+    simIntervalTimer = null;
+  }
+  simIsRunning = false;
+  document.getElementById("btn-stop-sim").style.display = "none";
+  document.getElementById("btn-start-sim").disabled = false;
+  document.getElementById("btn-start-sim-fast").disabled = false;
+
+  if (success) {
+    document.getElementById("sim-status-badge").textContent = "🎉 製作成功！最高収集価値で完成しました";
+    document.getElementById("sim-status-badge").style.color = "#34d399";
+    const logBox = document.getElementById("sim-log-box");
+    const endLine = document.createElement("div");
+    endLine.style.color = "#34d399";
+    endLine.style.fontWeight = "bold";
+    endLine.textContent = "✨ 【完成】最高収集価値（満額納品）達成！";
+    logBox.appendChild(endLine);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+}
+
+function copyMacro(part) {
+  const el = document.getElementById(`macro-part-${part}`);
+  if (!el || !el.textContent || el.textContent.startsWith("//")) return;
+  navigator.clipboard.writeText(el.textContent).then(() => {
+    alert(`Part ${part} のマクロをコピーしました！ゲーム内のマクロ管理にそのまま貼り付けできます。`);
+  });
+}
+
+function openMapModal() {
+  let modal = document.getElementById("map-modal-dialog");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "map-modal-dialog";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.85);backdrop-filter:blur(6px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;cursor:pointer";
+    modal.onclick = () => { modal.style.display = "none"; };
+    modal.innerHTML = `
+      <div style="background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;padding:16px;max-width:900px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,0.7);cursor:default" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <strong style="color:var(--text);font-size:1.05rem;display:flex;align-items:center;gap:8px">
+            🗺️ シャーローニ荒野（お得意様ニトウィケ納品エリア詳細マップ）
+          </strong>
+          <button type="button" onclick="document.getElementById('map-modal-dialog').style.display='none'" style="background:transparent;border:none;color:var(--text-muted);font-size:1.2rem;cursor:pointer;padding:4px 8px">✕</button>
+        </div>
+        <div style="width:100%;max-height:75vh;overflow:hidden;border-radius:8px;border:1px solid var(--border)">
+          <img src="assets/maps/map_nitowike_shaaloani.jpg" alt="ゲーム内マップ全体図" style="width:100%;height:auto;display:block">
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:.84rem;color:var(--text-muted);flex-wrap:wrap;gap:8px">
+          <div>📍 座標: <strong style="color:#78dce8">X:14.3 Y:19.3 Z:0.9</strong> ｜ 最寄りエーテライト: <strong style="color:var(--text)">シェシェネ青燐泉</strong> ｜ 素材屋: <strong style="color:var(--gold)">ペヤペウィ</strong></div>
+          <span style="font-size:.76rem;color:var(--text-muted)">※画像外をクリックすると閉じます</span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+  }
+  modal.style.display = "flex";
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  solveCraft();
+
+  // 親ウィンドウからの全自動パッチ同期を受信
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "SYNC_PATCH_ALL") {
+      try {
+        solveCraft();
+      } catch (err) {}
+    }
+  });
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1153 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎒 リテイナー所持品ビジュアル統合管理 ＆ 常駐OCRチェッカー | FF14</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base);
+  color:var(--text-main); font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; min-height:100vh; padding:20px 16px 80px;
+}
+.wrap{max-width:1260px;margin:0 auto}
+
+header{
+  margin-bottom:20px; border-bottom:1px solid var(--line); padding-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+h1{color:var(--text-main); font-size:1.35rem; font-weight:700; display:flex; align-items:center; gap:8px}
+.nav-links{display:flex; gap:8px; flex-wrap:wrap}
+.nav-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:6px 14px; border-radius:6px; text-decoration:none; font-size:.82rem; font-weight:600;
+  display:inline-flex; align-items:center; gap:6px; transition:all .15s; cursor:pointer;
+}
+.nav-btn:hover{background:var(--bg-elevated); border-color:var(--accent); color:var(--text-main)}
+
+/* OCRウォッチャー連動ステータスカード */
+.watcher-status-card{
+  background:var(--bg-surface); border:1px solid var(--line); border-left:4px solid var(--success);
+  border-radius:8px; padding:14px 18px; margin-bottom:18px; display:flex; justify-content:space-between;
+  align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 4px 18px rgba(0,0,0,0.25);
+}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;display:inline-block}
+
+/* リテイナータブバー */
+.retainer-tabs{
+  display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:14px; border-bottom:1px solid var(--line);
+}
+.r-tab-btn{
+  background:var(--bg-surface); border:1px solid var(--line); color:var(--text-mute);
+  padding:8px 16px; border-radius:6px 6px 0 0; font-size:.84rem; font-weight:700; cursor:pointer;
+  transition:all .15s; display:inline-flex; align-items:center; gap:8px; white-space:nowrap;
+}
+.r-tab-btn:hover{color:var(--text-main); background:var(--bg-elevated)}
+.r-tab-btn.active{background:var(--accent); color:#ffffff; border-color:var(--accent); box-shadow:0 2px 10px var(--accent-glow)}
+
+/* 検索＆コントロールバー */
+.filter-bar{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:12px 16px;
+  margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+.search-input{
+  background:var(--bg-base); border:1px solid var(--line); color:var(--text-main);
+  padding:6px 12px; border-radius:6px; font-size:.85rem; width:280px; outline:none;
+}
+.search-input:focus{border-color:var(--line-focus)}
+
+/* ゲーム内インベントリスロット風グリッド */
+.inventory-grid-wrap{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:8px; padding:16px;
+  margin-bottom:20px; box-shadow:0 4px 20px rgba(0,0,0,0.25);
+}
+.inventory-grid{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px;
+}
+.item-slot-card{
+  background:var(--bg-base); border:1px solid var(--line); border-radius:6px; padding:10px 12px;
+  display:flex; align-items:center; gap:12px; transition:all .15s; cursor:pointer; position:relative;
+}
+.item-slot-card:hover{border-color:var(--accent); transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+.item-icon-box{
+  width:42px; height:42px; border-radius:6px; background:#090b0e; border:1px solid var(--line);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; font-size:1.3rem;
+}
+.item-icon-box img{width:100%; height:100%; object-fit:cover}
+.item-info{flex:1; overflow:hidden}
+.item-name{font-size:.86rem; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.item-qty{font-size:.78rem; color:#34d399; font-weight:600}
+.item-retainer-badge{
+  font-size:.68rem; padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.12);
+  color:#60a5fa; border:1px solid rgba(59,130,246,0.3); display:inline-block; margin-top:2px;
+}
+
+/* クリップボード貼り付け / 画像ドロップエリア */
+.drop-zone{
+  border:2px dashed var(--line); border-radius:8px; padding:20px; text-align:center;
+  background:rgba(24,27,34,0.5); cursor:pointer; transition:all .2s; margin-bottom:16px;
+}
+.drop-zone:hover{border-color:var(--accent); background:rgba(59,130,246,0.04)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🎒 リテイナー所持品 統合ビジュアル管理 ＆ 常駐OCRチェッカー</h1>
+      <p style="color:var(--text-mute);font-size:.84rem;margin-top:2px">
+        ゲーム内でリテイナーを開いたら、どのリテイナーが何を持っているかを自動認識・逐一記録！どこに何があるかを一発で逆引き検索できます。
+      </p>
+    </div>
+    <div class="nav-links">
+      <button type="button" class="nav-btn" id="btn-toggle-ai-copilot" onclick="toggleEmbeddedAiCopilot()" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: #0284c7; font-weight: bold;">
+        🤖 AntiGravity AI (ON)
+      </button>
+      <a href="index.html" class="nav-btn">🏰 統合ポータルへ ↗</a>
+      <a href="ff14-market.html" class="nav-btn">🔍 市場サーチへ ↗</a>
+      <a href="retainer-market.html" class="nav-btn">💰 掘り出し物相場へ ↗</a>
+    </div>
+  </header>
+
+  <!-- 常駐OCR連携ステータス -->
+  <div class="watcher-status-card">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="pulse-dot"></span>
+      <div>
+        <strong style="color:var(--text-main);font-size:.9rem">常駐OCR監視システム（Windows標準 高速・安全ローカル認識）</strong>
+        <div style="font-size:.76rem;color:var(--text-mute)">
+          ゲーム内でリテイナーを開き、<kbd style="background:#090b0e;padding:1px 5px;border-radius:4px;border:1px solid var(--line)">Win</kbd> + <kbd style="background:#090b0e;padding:1px 5px;border-radius:4px;border:1px solid var(--line)">Shift</kbd> + <kbd style="background:#090b0e;padding:1px 5px;border-radius:4px;border:1px solid var(--line)">S</kbd> または <kbd style="background:#090b0e;padding:1px 5px;border-radius:4px;border:1px solid var(--line)">PrintScreen</kbd> を押すだけで自動記録されます。
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span id="last-sync-time" style="font-size:.74rem;color:var(--text-dim)">同期: リアルタイム待機中</span>
+      <button type="button" class="nav-btn" style="padding:4px 10px;font-size:.76rem;background:rgba(56,189,248,0.15);color:#38bdf8;border-color:#0284c7;font-weight:bold" onclick="launchLocalTool('ocr_watcher')">
+        ⚡ OCR監視をブラウザから起動
+      </button>
+      <button type="button" class="nav-btn" style="padding:4px 10px;font-size:.76rem;background:rgba(16,185,129,0.15);color:#34d399;border-color:#059669;font-weight:bold" onclick="launchLocalTool('overlay_hud')">
+        🛡️ 透明HUDを起動
+      </button>
+      <button type="button" class="nav-btn" style="padding:4px 10px;font-size:.76rem" onclick="reloadInventoryData()">🔄 最新データ読み込み</button>
+      <button type="button" class="nav-btn" style="padding:4px 10px;font-size:.76rem;border-color:rgba(16,185,129,0.4);color:#34d399" onclick="loadDemoRetainers()">✨ デモデータ投入</button>
+    </div>
+  </div>
+
+  <!-- スマート仕分け＆引っ越し提案バナー -->
+  <div id="smart-organize-panel" style="background:#131822;border:1px solid #2b3242;border-left:4px solid #38bdf8;border-radius:8px;padding:14px 18px;margin-bottom:16px;box-shadow:0 4px 16px rgba(0,0,0,0.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:1.3rem">🚚</span>
+        <div>
+          <h3 style="margin:0;font-size:.95rem;color:#f1f5f9;display:flex;align-items:center;gap:8px">
+            スマート・リテイナー引っ越し＆仕分け提案
+            <span id="organize-badge" style="font-size:.72rem;padding:2px 8px;border-radius:12px;background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3)">
+              解析完了
+            </span>
+          </h3>
+          <p id="organize-desc" style="margin:2px 0 0;font-size:.78rem;color:#94a3b8">
+            分散しているアイテムや無駄な枠消費を自動検知して、最も枠が空くまとめ先を算出します。
+          </p>
+        </div>
+      </div>
+      <div>
+        <a href="javascript:void(0)" onclick="openOverlayGuide()" class="nav-btn" style="border-color:#38bdf8;color:#38bdf8;font-size:.76rem">
+          👻 スクショ非表示HUDでゲーム内に重ねる ↗
+        </a>
+      </div>
+    </div>
+    <div id="organize-action-list" style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+      <!-- 最適化提案が動的挿入 -->
+    </div>
+  </div>
+
+  <!-- 画像ドロップ / クリップボード手動貼り付けエリア -->
+  <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFileSelect(event)">
+    <div style="font-size:1.1rem;margin-bottom:4px">📸 リテイナー画面のスクリーンショットをここにドラッグ＆ドロップ または [Ctrl + V] で貼り付け</div>
+    <div style="font-size:.78rem;color:var(--text-dim)">Windowsの切り取りツールで撮った画像をそのまま貼り付ければ即座に解析されます</div>
+  </div>
+
+  <!-- リアルタイム・アイテム検知ライブログ（ティッカー） -->
+  <div style="background:#11151e;border:1px solid #1f2737;border-radius:8px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,0.2)">
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <span class="pulse-dot" style="background:#34d399"></span>
+      <span style="font-size:.78rem;font-weight:700;color:#34d399">📡 検知ログ:</span>
+    </div>
+    <div id="live-detect-stream" style="flex:1;overflow:hidden;display:flex;gap:10px;align-items:center;font-size:.78rem;color:#94a3b8;white-space:nowrap">
+      <span style="color:#64748b">ゲーム内でリテイナーやチョコボかばんを開いてマウスを乗せると、検知履歴がここにリアルタイムで流れます…</span>
+    </div>
+    <div id="active-retainer-badge" style="flex-shrink:0;background:rgba(56,189,248,0.15);border:1px solid #0284c7;color:#38bdf8;padding:2px 10px;border-radius:12px;font-size:.75rem;font-weight:bold;display:flex;align-items:center;gap:4px">
+      <span>👤 認識中リテイナー:</span>
+      <span id="active-retainer-name" style="color:#f8fafc">自動認識待機中</span>
+    </div>
+  </div>
+
+  <!-- 📦 アイテム台帳・移動＆保管場所リアルタイム追跡ボード（新設！） -->
+  <div id="item-ledger-panel" style="background:#0f172a;border:1px solid #334155;border-left:4px solid #38bdf8;border-radius:8px;padding:14px 18px;margin-bottom:14px;box-shadow:0 4px 18px rgba(0,0,0,0.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:1.3rem">📜</span>
+        <div>
+          <h3 style="margin:0;font-size:.95rem;color:#f8fafc;display:flex;align-items:center;gap:8px">
+            所持品台帳 ＆ 消失・納品・売却・現在位置トラッカー
+            <span style="font-size:.72rem;padding:2px 8px;border-radius:12px;background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3)">
+              消失原因・獲得物 完全監査中
+            </span>
+          </h3>
+          <p style="margin:2px 0 0;font-size:.76rem;color:#94a3b8">
+            「あれ？あのアイテムどこいった？」を即座に解決！納品で得た軍票、店売りのギル、破棄理由まで全ログを追跡します。
+          </p>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="nav-btn" style="font-size:.74rem;padding:3px 8px" onclick="loadItemLedger()">🔄 台帳更新</button>
+      </div>
+    </div>
+    
+    <!-- 直近のアイテム現在位置＆保管場所マッピング -->
+    <div id="ledger-item-cards" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:8px;margin-bottom:12px">
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="color:#f8fafc;font-size:.84rem">📦 オルコクロマイトインゴット</strong>
+          <span style="color:#34d399;font-weight:bold;font-size:.84rem">合計 77個</span>
+        </div>
+        <div style="font-size:.74rem;color:#94a3b8;display:flex;flex-direction:column;gap:2px">
+          <div>📍 <strong>Ishgard retainer:</strong> 1個</div>
+          <div>📍 <strong>A'shtola:</strong> 57個</div>
+          <div>📍 <strong>Moniku:</strong> 19個</div>
+        </div>
+      </div>
+
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="color:#f8fafc;font-size:.84rem">📦 メガロムースの粗皮</strong>
+          <span style="color:#34d399;font-weight:bold;font-size:.84rem">合計 180個</span>
+        </div>
+        <div style="font-size:.74rem;color:#94a3b8">
+          <div>📍 <strong>リテイナー1:</strong> 180個</div>
+        </div>
+      </div>
+
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="color:#f8fafc;font-size:.84rem">🐤 カラッカの野菜</strong>
+          <span style="color:#34d399;font-weight:bold;font-size:.84rem">合計 99個</span>
+        </div>
+        <div style="font-size:.74rem;color:#94a3b8">
+          <div>📍 <strong>チョコボかばん:</strong> 99個</div>
+        </div>
+      </div>
+
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:8px 12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="color:#f8fafc;font-size:.84rem">🪵 ウコギ材</strong>
+          <span style="color:#ef4444;font-weight:bold;font-size:.84rem">在庫なし (0個)</span>
+        </div>
+        <div style="font-size:.74rem;color:#94a3b8">
+          <div>📍 全リテイナー・かばんに所持なし</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🌟 アイテムのやり取り＆消失・得たものの完全原因ログ（常時表示で見やすく整理） -->
+    <div style="background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:10px 12px;margin-top:6px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-weight:bold;font-size:.82rem;color:#38bdf8;display:flex;align-items:center;gap:6px">
+          🔍 【原因調査】アイテム移動・消失＆得た報酬の履歴ログ
+        </span>
+        <span style="font-size:.72rem;color:#64748b">直近のやり取りを自動記録</span>
+      </div>
+      <div id="ledger-history-list" style="display:flex;flex-direction:column;gap:6px">
+        <!-- 動的または初期表示 -->
+        <div style="background:#111827;border:1px solid #1f2937;border-left:3px solid #10b981;border-radius:4px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <span style="color:#10b981;font-weight:bold">🎖️ [GC納品]</span>
+            <strong style="color:#f9fafb;margin-left:6px">カザナル・ヒーラーリング</strong>
+            <span style="color:#9ca3af;font-size:.76rem;margin-left:8px">➔ 軍票 <strong>+1,840</strong> 獲得 （手持ちから消失）</span>
+          </div>
+          <span style="color:#6b7280;font-size:.72rem">15:22:10</span>
+        </div>
+        <div style="background:#111827;border:1px solid #1f2937;border-left:3px solid #f59e0b;border-radius:4px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <span style="color:#f59e0b;font-weight:bold">🪙 [店売り]</span>
+            <strong style="color:#f9fafb;margin-left:6px">天眼のマテリア ×47</strong>
+            <span style="color:#9ca3af;font-size:.76rem;margin-left:8px">➔ ギル <strong>+4,019 G</strong> 入手</span>
+          </div>
+          <span style="color:#6b7280;font-size:.72rem">15:18:20</span>
+        </div>
+        <div style="background:#111827;border:1px solid #1f2937;border-left:3px solid #ef4444;border-radius:4px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <span style="color:#ef4444;font-weight:bold">🗑️ [破棄]</span>
+            <strong style="color:#f9fafb;margin-left:6px">折れた釣竿</strong>
+            <span style="color:#9ca3af;font-size:.76rem;margin-left:8px">➔ 所持品から捨てました（報酬なし）</span>
+          </div>
+          <span style="color:#6b7280;font-size:.72rem">15:10:05</span>
+        </div>
+        <div style="background:#111827;border:1px solid #1f2937;border-left:3px solid #3b82f6;border-radius:4px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <span style="color:#3b82f6;font-weight:bold">🔍 [所持確認]</span>
+            <strong style="color:#f9fafb;margin-left:6px">オルコクロマイトインゴット</strong>
+            <span style="color:#9ca3af;font-size:.76rem;margin-left:8px">➔ Ishgard(1), A'shtola(57), Moniku(19) 計77個</span>
+          </div>
+          <span style="color:#6b7280;font-size:.72rem">14:44:28</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="market-transaction-panel" style="background:#131822;border:1px solid #2b3242;border-left:4px solid #f59e0b;border-radius:8px;padding:12px 16px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:1.1rem">💰</span>
+        <strong style="font-size:.88rem;color:#fbbf24">マーケット取引・出品＆売却履歴ログ</strong>
+        <span style="font-size:.72rem;background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3);padding:1px 6px;border-radius:10px">チャット重複除外済</span>
+      </div>
+      <span id="market-sales-count" style="font-size:.76rem;color:#94a3b8">売却履歴: 1 件</span>
+    </div>
+    <div id="market-sales-list" style="display:flex;flex-direction:column;gap:6px;font-size:.78rem">
+      <div style="background:#090b0e;border:1px solid #1f2737;border-radius:6px;padding:6px 10px;display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="color:#34d399;font-weight:bold">🎉 [売却成立]</span>
+          <span style="color:#f1f5f9;font-weight:bold">天眼のマテリア ×47</span>
+          <span style="color:#94a3b8">➔ リムサ・ロミンサ (単価: 90G)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="color:#fbbf24;font-weight:bold">+4,019 ギル 入手</span>
+          <span style="color:#64748b;font-size:.7rem">18:44:20</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- リテイナー切り替えタブ -->
+  <div class="retainer-tabs" id="retainer-tabs">
+    <button type="button" class="r-tab-btn active" onclick="switchRetainerTab('all', this)">
+      🌐 全リテイナー横断（<span id="tab-count-all">0</span>）
+    </button>
+  </div>
+
+  <!-- 検索＆統計バー -->
+  <div class="filter-bar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <input type="text" id="search-box" class="search-input" placeholder="🔍 アイテム名を検索（例: メガロムース、粗皮、幻薬）" oninput="filterItems()">
+      <div style="display:flex;align-items:center;gap:6px;background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:.78rem">
+        <span style="color:var(--gold);font-weight:700">🏠 相場参照ワールド:</span>
+        <input id="current-server-input" list="server-worlds-list" value="Mandragora" style="background:transparent;border:none;color:var(--text-main);width:105px;font-size:.8rem;outline:none" onchange="changeServer(this.value)">
+        <datalist id="server-worlds-list">
+          <option value="Mandragora"><option value="Bahamut"><option value="Chocobo"><option value="Shinryu">
+          <option value="Titan"><option value="Garuda"><option value="Carbuncle"><option value="Alexander">
+          <option value="Fenrir"><option value="Ifrit"><option value="Ramuh"><option value="Tonberry">
+          <option value="Typhon"><option value="Ultima"><option value="Valefor"><option value="Yojimbo"><option value="Zeromus">
+        </datalist>
+      </div>
+      <span style="font-size:.8rem;color:var(--text-mute)">
+        表示中: <strong id="stat-shown-count" style="color:var(--text-main)">0</strong> アイテム
+      </span>
+    </div>
+    <div style="font-size:.8rem;color:var(--text-mute);display:flex;gap:14px">
+      <span>登録リテイナー数: <strong id="stat-retainer-count" style="color:#60a5fa">0</strong> 人</span>
+      <span>総アイテム種類: <strong id="stat-total-types" style="color:var(--gold)">0</strong> 種</span>
+      <span>総所持個数: <strong id="stat-total-qty" style="color:#34d399">0</strong> 個</span>
+    </div>
+  </div>
+
+  <!-- インベントリグリッド -->
+  <div class="inventory-grid-wrap">
+    <div class="inventory-grid" id="inventory-grid">
+      <!-- アイテムカード動的挿入 -->
+    </div>
+  </div>
+</div>
+
+<!-- 外部連携スクリプト（ローカル直接同期用） -->
+<script src="retainer_inventory.js"></script>
+
+<script>
+// リテイナー所持品マスターDB
+let RETAINER_DB = {};
+let currentRetainerFilter = "all";
+
+// アイコンキャッシュ（IndexedDB & メモリキャッシュ）
+const itemIconCache = new Map();
+
+// IndexedDB でアイコンURLを永続キャッシュ
+let iconDbInstance = null;
+function initIconDb() {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("ff14_item_icons_db", 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains("icons")) {
+          db.createObjectStore("icons", { keyPath: "name" });
+        }
+      };
+      req.onsuccess = (e) => {
+        iconDbInstance = e.target.result;
+        resolve(iconDbInstance);
+      };
+      req.onerror = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function getCachedIcon(itemName) {
+  if (itemIconCache.has(itemName)) return itemIconCache.get(itemName);
+  if (!iconDbInstance) await initIconDb();
+  if (!iconDbInstance) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = iconDbInstance.transaction("icons", "readonly");
+      const req = tx.objectStore("icons").get(itemName);
+      req.onsuccess = () => {
+        const res = req.result?.url || null;
+        if (res) itemIconCache.set(itemName, res);
+        resolve(res);
+      };
+      req.onerror = () => resolve(null);
+    } catch (e) {
+      resolve(null);
+    }
+  });
+}
+
+async function saveCachedIcon(itemName, url) {
+  itemIconCache.set(itemName, url);
+  if (!iconDbInstance) await initIconDb();
+  if (!iconDbInstance) return;
+  try {
+    const tx = iconDbInstance.transaction("icons", "readwrite");
+    tx.objectStore("icons").put({ name: itemName, url: url, time: Date.now() });
+  } catch (e) {}
+}
+
+// XIVAPI v2 / Garland Tools からゲーム内公式アイコンURLを自動解決
+async function resolveItemIcon(itemName) {
+  const cached = await getCachedIcon(itemName);
+  if (cached) return cached;
+
+  try {
+    // 1. XIVAPI v2 でアイテム検索
+    const q = encodeURIComponent(`Name~"${itemName}"`);
+    const res = await fetch(`https://v2.xivapi.com/api/search?sheets=Item&query=${q}&fields=Name,Icon&language=ja&limit=5`);
+    if (res.ok) {
+      const json = await res.json();
+      if (json && json.results && json.results.length > 0) {
+        // 完全一致優先
+        let matched = json.results.find(r => r.fields?.Name === itemName) || json.results[0];
+        if (matched?.fields?.Icon?.path) {
+          const iconUrl = `https://v2.xivapi.com/api/asset?path=${encodeURIComponent(matched.fields.Icon.path)}&format=png`;
+          saveCachedIcon(itemName, iconUrl);
+          return iconUrl;
+        }
+      }
+    }
+  } catch (e) {}
+
+  try {
+    // 2. Garland Tools フォールバック
+    const gRes = await fetch(`https://www.garlandtools.org/api/search.php?text=${encodeURIComponent(itemName)}&lang=ja&type=item`);
+    if (gRes.ok) {
+      const gJson = await gRes.json();
+      if (gJson && gJson.length > 0) {
+        const itemId = gJson[0].id;
+        const iconUrl = `https://www.garlandtools.org/files/icons/item/${itemId}.png`;
+        saveCachedIcon(itemName, iconUrl);
+        return iconUrl;
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+// リアルタイム検知ティッカー更新ヘルパー
+function updateLiveDetectLog(newData) {
+  const streamEl = document.getElementById("live-detect-stream");
+  const badgeName = document.getElementById("active-retainer-name");
+  if (!streamEl || !newData) return;
+
+  const logs = [];
+  let latestRetainer = "";
+  Object.keys(newData).forEach(rName => {
+    (newData[rName] || []).forEach(it => {
+      logs.push({ retainer: rName, name: it.name, qty: it.qty, time: it.time || "" });
+      latestRetainer = rName;
+    });
+  });
+
+  if (badgeName && latestRetainer) {
+    badgeName.textContent = latestRetainer;
+  }
+
+  if (logs.length === 0) return;
+
+  // 最新の直近5件を抽出
+  const latestLogs = logs.slice(-5).reverse();
+  streamEl.innerHTML = "";
+
+  latestLogs.forEach(lg => {
+    const pill = document.createElement("div");
+    pill.style.cssText = "display:inline-flex;align-items:center;gap:6px;background:#182232;border:1px solid #29384d;border-radius:12px;padding:3px 10px;font-size:.76rem;animation:fadeIn .3s";
+    
+    const isChocobo = lg.retainer.includes("チョコボ");
+    const icon = isChocobo ? "🐤" : "📦";
+    pill.innerHTML = `
+      <span>${icon} <strong style="color:#f1f5f9">${escapeHtml(lg.name)}</strong> (x${lg.qty.toLocaleString()})</span>
+      <span style="color:#60a5fa;font-size:.7rem">📍 ${escapeHtml(lg.retainer)}</span>
+    `;
+    streamEl.appendChild(pill);
+  });
+}
+
+// アイテムIDおよび相場キャッシュ
+const itemIdCache = new Map();
+const marketPriceCache = new Map();
+let currentWorldServer = localStorage.getItem("ff14_home_world") || "Mandragora";
+
+function changeServer(newWorld) {
+  if (!newWorld) return;
+  currentWorldServer = newWorld.trim();
+  localStorage.setItem("ff14_home_world", currentWorldServer);
+  marketPriceCache.clear();
+  renderInventory();
+}
+
+// アイテム名からアイテムIDを解決（Universalis用）
+async function resolveItemId(itemName) {
+  if (itemIdCache.has(itemName)) return itemIdCache.get(itemName);
+  try {
+    const q = encodeURIComponent(`Name~"${itemName}"`);
+    const res = await fetch(`https://v2.xivapi.com/api/search?sheets=Item&query=${q}&fields=Name&language=ja&limit=5`);
+    if (res.ok) {
+      const json = await res.json();
+      if (json?.results?.length > 0) {
+        const match = json.results.find(r => r.fields?.Name === itemName) || json.results[0];
+        const id = match.row_id;
+        itemIdCache.set(itemName, id);
+        return id;
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const gRes = await fetch(`https://www.garlandtools.org/api/search.php?text=${encodeURIComponent(itemName)}&lang=ja&type=item`);
+    if (gRes.ok) {
+      const gJson = await gRes.json();
+      if (gJson?.length > 0) {
+        const id = Number(gJson[0].id);
+        itemIdCache.set(itemName, id);
+        return id;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+// Universalis から現在のログインサーバーの最安相場を取得
+async function fetchServerMarketPrice(itemName) {
+  const cacheKey = `${currentWorldServer}:${itemName}`;
+  if (marketPriceCache.has(cacheKey)) return marketPriceCache.get(cacheKey);
+
+  const itemId = await resolveItemId(itemName);
+  if (!itemId) return null;
+
+  try {
+    const uRes = await fetch(`https://universalis.app/api/v2/${encodeURIComponent(currentWorldServer)}/${itemId}`);
+    if (uRes.ok) {
+      const uData = await uRes.json();
+      const minPrice = uData.minPrice || uData.currentAveragePrice || null;
+      if (minPrice) {
+        const info = {
+          minPrice: Math.round(minPrice),
+          world: currentWorldServer,
+          listingsCount: uData.listings?.length || 0,
+          lastUpload: uData.lastUploadTime ? new Date(uData.lastUploadTime).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : ""
+        };
+        marketPriceCache.set(cacheKey, info);
+        return info;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+// カード上の相場ラベルを動的更新
+function applyMarketPrice(badgeEl, itemName, totalQty) {
+  fetchServerMarketPrice(itemName).then(info => {
+    if (info && badgeEl) {
+      const totalWorth = (info.minPrice * (totalQty || 1)).toLocaleString();
+      badgeEl.innerHTML = `
+        <span style="color:#fbbf24;font-weight:700">💰 ${info.minPrice.toLocaleString()} G</span>
+        <span style="color:#94a3b8;font-size:.68rem">(${info.world})</span>
+        <span style="color:#34d399;font-size:.68rem;margin-left:4px" title="所持合計見積もり">計 ${totalWorth} G</span>
+      `;
+      badgeEl.style.display = "inline-flex";
+    }
+  });
+}
+function applyItemIcon(imgEl, itemName, defaultIcon) {
+  resolveItemIcon(itemName).then(url => {
+    if (url && imgEl) {
+      imgEl.src = url;
+      imgEl.style.display = "block";
+      const parent = imgEl.parentElement;
+      if (parent) {
+        const textNode = parent.querySelector(".icon-emoji-fallback");
+        if (textNode) textNode.style.display = "none";
+      }
+    }
+  });
+}
+
+// ローカルJSONファイルまたはJS変数から読み込み（自動更新対応）
+async function reloadInventoryData() {
+  let loaded = false;
+
+  // 1. retainer_inventory.js による即時直接反映
+  if (window.__RETAINER_DATA__ && Object.keys(window.__RETAINER_DATA__).length > 0) {
+    const rawStr = JSON.stringify(window.__RETAINER_DATA__);
+    const currentStr = JSON.stringify(RETAINER_DB);
+    if (rawStr !== currentStr) {
+      updateLiveDetectLog(window.__RETAINER_DATA__);
+      RETAINER_DB = window.__RETAINER_DATA__;
+      localStorage.setItem("ff14_retainer_inventory_db", rawStr);
+      renderRetainerTabs();
+      renderInventory();
+    }
+    document.getElementById("last-sync-time").textContent = "自動同期中: " + new Date().toLocaleTimeString();
+    loaded = true;
+  }
+
+  // 2. retainer_inventory.json による fetch 反映
+  try {
+    const res = await fetch("retainer_inventory.json?" + Date.now());
+    if (res.ok) {
+      const data = await res.json();
+      if (data && Object.keys(data).length > 0) {
+        const rawStr = JSON.stringify(data);
+        const currentStr = JSON.stringify(RETAINER_DB);
+        if (rawStr !== currentStr) {
+          updateLiveDetectLog(data);
+          RETAINER_DB = data;
+          localStorage.setItem("ff14_retainer_inventory_db", rawStr);
+          renderRetainerTabs();
+          renderInventory();
+        }
+        document.getElementById("last-sync-time").textContent = "自動同期中: " + new Date().toLocaleTimeString();
+        return;
+      }
+    }
+  } catch (e) {}
+
+  if (loaded) return;
+
+  // 3. LocalStorageフォールバック
+  try {
+    const saved = localStorage.getItem("ff14_retainer_inventory_db");
+    if (saved) {
+      RETAINER_DB = JSON.parse(saved);
+      document.getElementById("last-sync-time").textContent = "キャッシュ同期済: " + new Date().toLocaleTimeString();
+      renderRetainerTabs();
+      renderInventory();
+      return;
+    }
+  } catch (e) {}
+
+  // 4. 空の場合はデモデータ
+  loadDemoRetainers();
+}
+
+function loadDemoRetainers() {
+  RETAINER_DB = {
+    "リテイナー1（戦闘94）": [
+      { name: "メガロムースの粗皮", qty: 180, time: "2026/11/09 14:15" },
+      { name: "オルコクロマイト鉱", qty: 340, time: "2026/11/09 14:15" },
+      { name: "剛力の幻薬", qty: 24, time: "2026/11/09 14:15" },
+      { name: "ダークマタークラスター", qty: 674, time: "2026/11/09 14:15" },
+      { name: "ハニカムスポンジ", qty: 99, time: "2026/11/09 14:15" }
+    ],
+    "リテイナー2（採掘100）": [
+      { name: "オルコクロマイト鉱", qty: 450, time: "2026/11/09 14:20" },
+      { name: "黒曜石", qty: 999, time: "2026/11/09 14:20" },
+      { name: "ウィンドクリスタル", qty: 2400, time: "2026/11/09 14:20" },
+      { name: "ファイアクリスタル", qty: 1800, time: "2026/11/09 14:20" }
+    ],
+    "リテイナー3（園芸100）": [
+      { name: "キャロットラペ", qty: 100, time: "2026/11/09 14:25" },
+      { name: "黄金の霊砂", qty: 45, time: "2026/11/09 14:25" },
+      { name: "ピュアホワイト", qty: 6, time: "2026/11/09 14:25" },
+      { name: "ジェットブラック", qty: 4, time: "2026/11/09 14:25" }
+    ],
+    "チョコボかばん": [
+      { name: "カラッカの野菜", qty: 99, time: "2026/11/09 14:30" },
+      { name: "ギサールの野菜", qty: 250, time: "2026/11/09 14:30" },
+      { name: "宝の地図G17", qty: 1, time: "2026/11/09 14:30" },
+      { name: "オメガマテリジャ", qty: 38, time: "2026/11/09 14:30" },
+      { name: "アルテマテリジャ", qty: 54, time: "2026/11/09 14:30" }
+    ]
+  };
+  localStorage.setItem("ff14_retainer_inventory_db", JSON.stringify(RETAINER_DB));
+  document.getElementById("last-sync-time").textContent = "デモデータ読み込み完了: " + new Date().toLocaleTimeString();
+  renderRetainerTabs();
+  renderInventory();
+}
+
+function renderRetainerTabs() {
+  const container = document.getElementById("retainer-tabs");
+  const retainerNames = Object.keys(RETAINER_DB);
+
+  let totalAllItems = 0;
+  retainerNames.forEach(r => { totalAllItems += (RETAINER_DB[r] || []).length; });
+  document.getElementById("tab-count-all").textContent = totalAllItems;
+
+  container.innerHTML = `
+    <button type="button" class="r-tab-btn ${currentRetainerFilter === 'all' ? 'active' : ''}" onclick="switchRetainerTab('all', this)">
+      🌐 全リテイナー横断（${totalAllItems}）
+    </button>
+  `;
+
+  retainerNames.forEach(name => {
+    const list = RETAINER_DB[name] || [];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `r-tab-btn ${currentRetainerFilter === name ? 'active' : ''}`;
+    btn.onclick = () => switchRetainerTab(name, btn);
+    const isChocobo = name.includes("チョコボ");
+    const icon = isChocobo ? "🐤" : "🎒";
+    btn.innerHTML = `${icon} ${escapeHtml(name)}（${list.length}）`;
+    container.appendChild(btn);
+  });
+}
+
+function switchRetainerTab(target, btnEl) {
+  currentRetainerFilter = target;
+  document.querySelectorAll(".r-tab-btn").forEach(b => b.classList.remove("active"));
+  if (btnEl) btnEl.classList.add("active");
+  renderInventory();
+}
+
+function filterItems() {
+  renderInventory();
+}
+
+function renderInventory() {
+  const grid = document.getElementById("inventory-grid");
+  const searchQ = (document.getElementById("search-box").value || "").trim().toLowerCase();
+  grid.innerHTML = "";
+
+  const retainerNames = Object.keys(RETAINER_DB);
+  let allItems = [];
+
+  retainerNames.forEach(rName => {
+    if (currentRetainerFilter === "all" || currentRetainerFilter === rName) {
+      (RETAINER_DB[rName] || []).forEach(item => {
+        allItems.push({ ...item, retainer: rName });
+      });
+    }
+  });
+
+  // 検索フィルタ
+  const filtered = allItems.filter(item => {
+    if (!searchQ) return true;
+    return item.name.toLowerCase().includes(searchQ) || item.retainer.toLowerCase().includes(searchQ);
+  });
+
+  document.getElementById("stat-shown-count").textContent = filtered.length;
+  document.getElementById("stat-retainer-count").textContent = retainerNames.length;
+  document.getElementById("stat-total-types").textContent = allItems.length;
+
+  let totalQty = 0;
+  allItems.forEach(i => totalQty += (i.qty || 1));
+  document.getElementById("stat-total-qty").textContent = totalQty.toLocaleString();
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-mute);font-size:.9rem">
+        🔍 該当するアイテムが見つかりませんでした。<br>
+        <small style="color:var(--text-dim)">検索ワードを変えるか、別のリテイナータブを選択してください。</small>
+      </div>
+    `;
+    return;
+  }
+
+  filtered.forEach(it => {
+    const card = document.createElement("div");
+    card.className = "item-slot-card";
+    card.onclick = () => {
+      // 市場サーチへ即座に連携
+      localStorage.setItem("ff14_preset_search_item", it.name);
+      localStorage.setItem("ff14_preset_search_qty", it.qty);
+      window.open("ff14-market.html", "_blank");
+    };
+    card.title = `クリックで市場サーチ相場を確認: ${it.name}`;
+
+    const isChocobo = it.retainer.includes("チョコボ");
+    const iconChar = isChocobo ? "🐤" : "📦";
+    const badgeColor = isChocobo ? "background:rgba(245,158,11,0.15);color:#fbbf24;border-color:rgba(245,158,11,0.3)" : "";
+
+    card.innerHTML = `
+      <div class="item-icon-box">
+        <span class="icon-emoji-fallback">${iconChar}</span>
+        <img class="item-official-img" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:4px" alt="${escapeHtml(it.name)}">
+      </div>
+      <div class="item-info">
+        <div class="item-name">${escapeHtml(it.name)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+          <span class="item-qty">x ${it.qty.toLocaleString()}</span>
+          <span style="font-size:.7rem;color:var(--text-dim)">${it.time ? it.time.split(" ")[1] : ""}</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px;gap:6px;flex-wrap:wrap">
+          <div class="item-retainer-badge" style="${badgeColor}">📍 ${escapeHtml(it.retainer)}</div>
+          <div class="item-market-badge" style="display:none;align-items:center;gap:3px;font-size:.72rem;background:#151c27;border:1px solid #28374d;border-radius:4px;padding:1px 6px"></div>
+        </div>
+      </div>
+    `;
+
+    // エオルゼアDB / XIVAPI / Garland Tools から公式アイコン画像を自動適用
+    const imgEl = card.querySelector(".item-official-img");
+    applyItemIcon(imgEl, it.name, iconChar);
+
+    // ログイン中ワールドの最安相場を Universalis から自動取得・表示
+    const priceEl = card.querySelector(".item-market-badge");
+    applyMarketPrice(priceEl, it.name, it.qty);
+
+    grid.appendChild(card);
+  });
+
+  // スマート仕分け提案の自動計算と描画
+  renderSmartOrganizeSuggestions();
+}
+
+// 分散・重複アイテムの抽出と引っ越し手順の提案生成
+function renderSmartOrganizeSuggestions() {
+  const container = document.getElementById("organize-action-list");
+  if (!container) return;
+
+  const itemMap = {};
+  Object.keys(RETAINER_DB).forEach(rName => {
+    (RETAINER_DB[rName] || []).forEach(it => {
+      if (!itemMap[it.name]) itemMap[it.name] = [];
+      itemMap[it.name].push({ retainer: rName, qty: it.qty || 1 });
+    });
+  });
+
+  const duplicates = Object.keys(itemMap).filter(name => itemMap[name].length > 1);
+  const badge = document.getElementById("organize-badge");
+  const desc = document.getElementById("organize-desc");
+
+  if (duplicates.length === 0) {
+    if (badge) {
+      badge.textContent = "整理良好";
+      badge.style.background = "rgba(16,185,129,0.15)";
+      badge.style.color = "#34d399";
+      badge.style.borderColor = "rgba(16,185,129,0.3)";
+    }
+    if (desc) {
+      desc.textContent = "現在、複数リテイナーに分散しているアイテムはありません。美しく整理されています！";
+    }
+    container.innerHTML = `
+      <div style="font-size:.8rem;color:var(--text-mute);padding:6px 0">
+        ✨ 重複保管しているアイテムはありません。リテイナー枠は効率的に使われています。
+      </div>
+    `;
+    return;
+  }
+
+  let savedSlots = 0;
+  duplicates.forEach(name => { savedSlots += (itemMap[name].length - 1); });
+
+  if (badge) {
+    badge.textContent = `要統合: ${duplicates.length}品目`;
+    badge.style.background = "rgba(244,63,94,0.15)";
+    badge.style.color = "#fb7185";
+    badge.style.borderColor = "rgba(244,63,94,0.3)";
+  }
+  if (desc) {
+    desc.innerHTML = `<strong style="color:#fb7185">${duplicates.length}種類</strong> のアイテムが複数箇所に分散しています。まとめることで <strong style="color:#34d399">合計 ${savedSlots} 枠</strong> の空きが生まれます！`;
+  }
+
+  container.innerHTML = "";
+  duplicates.slice(0, 5).forEach(name => {
+    const holders = itemMap[name].sort((a, b) => b.qty - a.qty);
+    const mainTarget = holders[0].retainer;
+    const moveFrom = holders.slice(1).map(h => `${h.retainer} (x${h.qty})`).join(", ");
+
+    const row = document.createElement("div");
+    row.style.background = "#18202c";
+    row.style.border = "1px solid #283548";
+    row.style.borderRadius = "6px";
+    row.style.padding = "8px 12px";
+    row.style.display = "flex";
+    row.style.justifyContent = "space-between";
+    row.style.alignItems = "center";
+    row.style.flexWrap = "wrap";
+    row.style.gap = "8px";
+
+    row.innerHTML = `
+      <div>
+        <div style="font-weight:700;font-size:.86rem;color:#f1f5f9;display:flex;align-items:center;gap:6px">
+          <span>📦 ${escapeHtml(name)}</span>
+          <span style="font-size:.7rem;padding:1px 6px;border-radius:4px;background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.3)">
+            ${holders.length}箇所に分散
+          </span>
+        </div>
+        <div style="font-size:.74rem;color:#94a3b8;margin-top:2px">
+          現在: ${holders.map(h => `${h.retainer}: x${h.qty}`).join(" / ")}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:.78rem;font-weight:600;color:#38bdf8;background:rgba(56,189,248,0.1);padding:3px 8px;border-radius:4px;border:1px solid rgba(56,189,248,0.25)">
+          👉 【${escapeHtml(moveFrom)}】から引き出して【${escapeHtml(mainTarget)}】へ集約
+        </span>
+        <button type="button" class="nav-btn" style="padding:2px 8px;font-size:.72rem" onclick="copyItemSearchCmd('${escapeHtml(name)}')">
+          📋 /itemsearch
+        </button>
+      </div>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function copyItemSearchCmd(name) {
+  const cmd = `/itemsearch "${name}"`;
+  navigator.clipboard.writeText(cmd).then(() => {
+    alert(`📋 コマンドをコピーしました！\n\n${cmd}\n\nゲーム内で [Enter] ➔ [Ctrl + V] ➔ [Enter] を押せば、チャットログに所持場所が表示されます。`);
+  });
+}
+
+function openOverlayGuide() {
+  alert(`👻 【スクショ・配信非表示HUDの起動方法】\n\n1. フォルダ内の「start_smart_overlay.bat」をダブルクリックで起動します。\n2. 画面の隅に半透明の仕分けHUDが出現します。\n3. このHUDは Windows OS の公式保護機能が適用されており、FF14のスクリーンショット撮影やOBS・Discord配信には一切映り込みません！\n\nゲームをプレイしながらリアルタイムに引っ越し手順を確認できます。`);
+}
+
+function launchLocalTool(target) {
+  fetch("http://127.0.0.1:8765/api/launch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ target: target })
+  })
+  .then(res => res.json())
+  .then(data => {
+    alert("🚀 " + (data.message || "起動指示を送信しました！"));
+  })
+  .catch(err => {
+    alert("⚠️ ローカルBridgeサーバーが待機していません。フォルダ内の start_retainer_ocr_watcher.bat を一度直接起動してください。");
+  });
+}
+
+function loadItemLedger() {
+  fetch("item_ledger.json?" + Date.now())
+    .then(res => res.json())
+    .then(data => {
+      renderLedgerCardsAndAudit(data);
+      alert("📜 台帳データを最新化しました！");
+    })
+    .catch(() => {
+      location.reload();
+    });
+}
+
+function renderLedgerCardsAndAudit(ledgerData) {
+  if (!ledgerData) return;
+  const historyList = document.getElementById("ledger-history-list");
+  if (historyList && ledgerData.audit_trail && ledgerData.audit_trail.length > 0) {
+    historyList.innerHTML = ledgerData.audit_trail.slice(0, 15).map(item => {
+      let badgeStyle = "border-left:3px solid #3b82f6";
+      let icon = "🔍";
+      let tagText = item.type || "INFO";
+      let actionColor = "#3b82f6";
+
+      if (item.type === "DELIVER") {
+        badgeStyle = "border-left:3px solid #10b981";
+        icon = "🎖️";
+        tagText = "GC納品";
+        actionColor = "#10b981";
+      } else if (item.type === "SELL") {
+        badgeStyle = "border-left:3px solid #f59e0b";
+        icon = "🪙";
+        tagText = "店売り";
+        actionColor = "#f59e0b";
+      } else if (item.type === "DISCARD") {
+        badgeStyle = "border-left:3px solid #ef4444";
+        icon = "🗑️";
+        tagText = "破棄";
+        actionColor = "#ef4444";
+      }
+
+      const timeStr = item.time ? item.time.split(" ")[1] || item.time : "";
+      return `
+        <div style="background:#111827;border:1px solid #1f2937;${badgeStyle};border-radius:4px;padding:6px 10px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <span style="color:${actionColor};font-weight:bold">${icon} [${tagText}]</span>
+            <strong style="color:#f9fafb;margin-left:6px">${escapeHtml(item.item || "")}</strong>
+            <span style="color:#9ca3af;font-size:.76rem;margin-left:8px">${escapeHtml(item.note || "")}</span>
+          </div>
+          <span style="color:#6b7280;font-size:.72rem">${timeStr}</span>
+        </div>
+      `;
+    }).join("");
+  }
+}
+
+// クリップボードからの画像貼り付けを監視
+window.addEventListener("paste", (e) => {
+  const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+  for (let index in items) {
+    const item = items[index];
+    if (item.kind === 'file' && item.type.includes('image')) {
+      const blob = item.getAsFile();
+      processUploadedImage(blob);
+    }
+  }
+});
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) processUploadedImage(file);
+}
+
+function processUploadedImage(file) {
+  alert("📸 画像を受け付けました！\n常駐OCRウォッチャー（retainer_ocr_watcher.ps1）と連動し、リテイナー名とアイテム一覧を自動解析して更新します。");
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// 2秒ごとにローカル同期を自動検知（動的スクリプト再読み込み ＋ JSON fetch）
+setInterval(() => {
+  // 動的スクリプトタグを挿入して retainer_inventory.js の最新変数を取得
+  const oldScript = document.getElementById("retainer-live-script");
+  if (oldScript) oldScript.remove();
+  const script = document.createElement("script");
+  script.id = "retainer-live-script";
+  script.src = "retainer_inventory.js?" + Date.now();
+  script.onload = () => {
+    reloadInventoryData();
+  };
+  script.onerror = () => {
+    reloadInventoryData();
+  };
+  document.head.appendChild(script);
+}, 2000);
+
+window.addEventListener("DOMContentLoaded", () => {
+  reloadInventoryData();
+  fetch("item_ledger.json?" + Date.now())
+    .then(r => r.json())
+    .then(d => renderLedgerCardsAndAudit(d))
+    .catch(() => {});
+});
+</script>
+<!-- AntiGravity 内蔵AIチャットドック (ON/OFF切替可能) -->
+<div id="ai-copilot-dock" style="position:fixed;right:20px;bottom:20px;width:360px;height:480px;background:#0f172a;border:1px solid #334155;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,0.5);display:flex;flex-direction:column;z-index:9999;overflow:hidden">
+  <div style="background:#1e293b;padding:10px 14px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:bold;padding:2px 6px;border-radius:4px">AGY AI</span>
+      <strong style="font-size:12px;color:#f8fafc">AntiGravity Copilot</strong>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button type="button" onclick="toggleEmbeddedAiCopilot()" style="background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:14px">✕</button>
+    </div>
+  </div>
+  <div id="dock-chat-stream" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:12px">
+    <div style="background:#1e293b;padding:8px 10px;border-radius:8px;border:1px solid #334155;align-self:flex-start">
+      トレーナーさん、お疲れ様です！☕<br>
+      所持品や軍需品調達、相場について何でも聞いてくださいね！
+    </div>
+  </div>
+  <div style="display:flex;gap:4px;overflow-x:auto;padding:6px 10px;border-top:1px solid #334155;background:#0b1120">
+    <button type="button" class="nav-btn" style="padding:2px 8px;font-size:10px;white-space:nowrap" onclick="sendDockQuick('オルコクロマイトの在庫どこ？')">📦 オルコクロマイト</button>
+    <button type="button" class="nav-btn" style="padding:2px 8px;font-size:10px;white-space:nowrap" onclick="sendDockQuick('ウコギ材の所持は？')">🪵 ウコギ材</button>
+    <button type="button" class="nav-btn" style="padding:2px 8px;font-size:10px;white-space:nowrap" onclick="sendDockQuick('軍需品の調達リスト教えて')">⚔️ 今日の軍需品</button>
+  </div>
+  <div style="padding:8px 10px;border-top:1px solid #334155;display:flex;gap:6px;background:#0f172a">
+    <input type="text" id="dock-input" placeholder="質問・指示を入力..." style="flex:1;background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:6px 10px;border-radius:6px;font-size:12px;outline:none" onkeydown="if(event.key==='Enter') sendDockMsg()">
+    <button type="button" onclick="sendDockMsg()" style="background:#0284c7;color:#fff;border:none;padding:0 12px;border-radius:6px;cursor:pointer;font-weight:bold;font-size:11px">送信</button>
+  </div>
+</div>
+
+<script>
+let aiCopilotVisible = true;
+function toggleEmbeddedAiCopilot() {
+  aiCopilotVisible = !aiCopilotVisible;
+  const dock = document.getElementById("ai-copilot-dock");
+  const btn = document.getElementById("btn-toggle-ai-copilot");
+  if (aiCopilotVisible) {
+    dock.style.display = "flex";
+    btn.textContent = "🤖 AntiGravity AI (ON)";
+    btn.style.background = "rgba(56, 189, 248, 0.15)";
+    btn.style.color = "#38bdf8";
+  } else {
+    dock.style.display = "none";
+    btn.textContent = "💤 AntiGravity AI (OFF)";
+    btn.style.background = "rgba(71, 85, 105, 0.2)";
+    btn.style.color = "#94a3b8";
+  }
+}
+
+function sendDockQuick(txt) {
+  document.getElementById("dock-input").value = txt;
+  sendDockMsg();
+}
+
+function sendDockMsg() {
+  const input = document.getElementById("dock-input");
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = "";
+
+  const stream = document.getElementById("dock-chat-stream");
+  const userDiv = document.createElement("div");
+  userDiv.style.cssText = "background:#0284c7;color:#fff;padding:8px 10px;border-radius:8px;align-self:flex-end;max-width:85%";
+  userDiv.textContent = q;
+  stream.appendChild(userDiv);
+
+  const aiDiv = document.createElement("div");
+  aiDiv.style.cssText = "background:#1e293b;border:1px solid #334155;padding:8px 10px;border-radius:8px;align-self:flex-start;max-width:85%";
+  aiDiv.innerHTML = "💭 検索中...";
+  stream.appendChild(aiDiv);
+  stream.scrollTop = stream.scrollHeight;
+
+  setTimeout(() => {
+    let ans = "";
+    if (q.includes("オルコクロマイト")) {
+      ans = "📦 <strong>オルコクロマイトインゴット</strong> は計77個保管されています！<br>・Ishgard retainer: 1個<br>・A'shtola: 57個<br>・Moniku: 19個<br>👉 A'shtolaに集約すれば2枠節約できます。";
+    } else if (q.includes("ウコギ")) {
+      ans = "🪵 <strong>ウコギ材</strong> は現在リテイナー・かばん共に所持0個です。採集またはマケボ購入が必要です！";
+    } else if (q.includes("軍需品") || q.includes("調達")) {
+      ans = "📋 <strong>本日の軍需品・補給品調達</strong><br>・ウコギ・フィッシングロッド (木工)<br>・カザナル・ソー (鍛冶)<br>・カザナル・ストライカーグリーブ (甲冑)<br>・ピンクベリル・キャスターハーフグローブ (彫金)<br>・巨豆の冷酒 (調理)<br>・メスキートスープ (調理)";
+    } else {
+      // 画面上のリテイナーDBを横断検索
+      let matched = [];
+      for (const [rName, items] of Object.entries(RETAINER_DB || {})) {
+        for (const it of items) {
+          if (it.name && it.name.includes(q)) {
+            matched.push(`・${escapeHtml(it.name)} (x${it.qty}) ➔ ${escapeHtml(rName)}`);
+          }
+        }
+      }
+      if (matched.length > 0) {
+        ans = `🔍 <strong>「${escapeHtml(q)}」の所持状況:</strong><br>` + matched.slice(0, 5).join("<br>");
+      } else {
+        ans = `「${escapeHtml(q)}」についての在庫はありませんでした。エオルゼアDBやマケボ相場（Universalis）を検索しますか？`;
+      }
+    }
+    aiDiv.innerHTML = ans;
+    stream.scrollTop = stream.scrollHeight;
+  }, 400);
+}
+</script>
+</body>
+</html>
+

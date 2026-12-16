@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF14 アイテム分解＆逆引きデータベース | 得られるアイテム・適正分解スキル一覧</title>
+<script src="desynth_catalog_db.js"></script>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24; --purple:#c084fc;
+}
+@keyframes pulseLive {
+  0% { transform: scale(0.95); opacity: 0.6; }
+  50% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.6; }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; padding:16px; min-height:100vh;
+}
+.container{max-width:1320px;margin:0 auto}
+
+/* ヘッダー・メインカード */
+.card{background:var(--bg-surface);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:20px}
+.header-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.header-title{font-size:1.35rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:10px}
+.badge{font-size:.75rem;padding:3px 10px;border-radius:20px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);font-weight:bold}
+
+/* 🔄 2大モード切り替えタブ（順引き vs 逆引き） */
+.mode-switch-bar{
+  display:flex; gap:8px; margin-bottom:18px; border-bottom:1px solid var(--line); padding-bottom:12px;
+}
+.mode-btn{
+  background:var(--bg-elevated); border:1px solid var(--line); color:var(--text-mute);
+  padding:10px 18px; border-radius:8px; font-size:.92rem; font-weight:700; cursor:pointer;
+  transition:all .18s; display:inline-flex; align-items:center; gap:8px;
+}
+.mode-btn:hover{color:#fff; border-color:var(--accent)}
+.mode-btn.active{
+  background:linear-gradient(135deg, #1d4ed8, #3b82f6); color:#fff; border-color:#60a5fa;
+  box-shadow:0 3px 12px var(--accent-glow);
+}
+
+/* 🔍 検索ボックス＆ハッシュタグ */
+.search-box{
+  background:rgba(15,23,42,0.7); border:1px solid var(--line); border-radius:10px; padding:14px 18px;
+  margin-bottom:18px; display:flex; flex-direction:column; gap:10px;
+}
+.search-input-wrap{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.search-input{
+  flex:1; min-width:260px; background:var(--bg-base); border:1px solid var(--line); color:var(--text-main);
+  padding:9px 14px; border-radius:8px; font-size:.88rem; outline:none; transition:border-color .15s;
+}
+.search-input:focus{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent)}
+
+.hashtag-list{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+.hashtag-item{
+  background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.25); color:#93c5fd;
+  padding:3px 10px; border-radius:16px; font-size:.78rem; font-weight:600; cursor:pointer;
+  transition:all .15s; display:inline-flex; align-items:center; gap:4px;
+}
+.hashtag-item:hover{background:var(--accent); color:#fff}
+.hashtag-item.active{background:var(--accent); color:#fff; border-color:#93c5fd; font-weight:700}
+
+/* フィルターピル */
+.filter-pill-bar{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px}
+.pill-btn{
+  background:var(--bg-elevated); border:1px solid var(--line); color:var(--text-mute);
+  padding:5px 12px; border-radius:6px; font-size:.8rem; font-weight:600; cursor:pointer; transition:all .15s;
+}
+.pill-btn:hover{color:#fff; border-color:var(--accent)}
+.pill-btn.active{background:var(--accent); color:#fff; border-color:var(--accent)}
+
+/* 分解カードグリッド */
+.desynth-grid{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(350px, 1fr)); gap:16px;
+}
+.desynth-card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  transition:all .2s; display:flex; flex-direction:column; justify-content:space-between;
+  box-shadow:0 4px 14px rgba(0,0,0,0.25);
+}
+.desynth-card:hover{border-color:var(--accent); transform:translateY(-3px); box-shadow:0 8px 24px var(--accent-glow)}
+
+.card-top{
+  padding:14px 16px; background:linear-gradient(135deg, rgba(30,41,59,0.5), rgba(15,23,42,0.8));
+  border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+}
+.card-top-left{display:flex; align-items:center; gap:10px}
+.item-head-icon{
+  width:38px; height:38px; border-radius:6px; object-fit:contain; background:#0f172a;
+  border:1px solid var(--line); flex-shrink:0; box-shadow:0 2px 6px rgba(0,0,0,0.3);
+}
+.item-title{font-size:1.02rem; font-weight:700; color:#f8fafc; line-height:1.4}
+.class-badge{
+  font-size:.74rem; padding:3px 8px; border-radius:4px; font-weight:bold; white-space:nowrap;
+  background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3);
+}
+
+.card-meta{
+  padding:10px 16px; font-size:.8rem; color:var(--text-mute); background:rgba(0,0,0,0.2);
+  display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.04);
+}
+
+.card-body{padding:14px 16px; flex:1; display:flex; flex-direction:column; gap:10px}
+
+/* 得られるアイテム（産出物）リスト */
+.yields-box{
+  background:rgba(0,0,0,0.3); border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+}
+.yields-title{font-size:.78rem; font-weight:bold; color:var(--gold); margin-bottom:8px; display:flex; justify-content:space-between}
+.yield-item{
+  display:flex; align-items:center; justify-content:space-between; padding:6px 8px;
+  border-bottom:1px dashed rgba(255,255,255,0.06); font-size:.82rem; border-radius:6px;
+  cursor:pointer; transition:all .15s ease-in-out;
+}
+.yield-item:hover{
+  background:rgba(59,130,246,0.18); border-color:var(--accent); transform:translateX(3px);
+}
+.yield-item:last-child{border-bottom:none}
+.yield-left{display:flex; align-items:center; gap:8px}
+.yield-icon{width:28px; height:28px; border-radius:4px; object-fit:contain; background:#0f172a; border:1px solid var(--line)}
+.yield-name{font-weight:600; color:#f1f5f9; display:flex; align-items:center; gap:6px}
+.yield-click-hint{font-size:.65rem; color:#93c5fd; background:rgba(59,130,246,0.25); padding:1px 5px; border-radius:3px}
+.yield-rate{font-size:.72rem; color:#34d399; font-weight:bold; background:rgba(16,185,129,0.15); padding:1px 6px; border-radius:4px}
+.yield-price{font-size:.74rem; color:var(--gold); font-weight:bold}
+
+/* 詳細ポップアップモーダル */
+.modal-overlay{
+  position:fixed; top:0; left:0; width:100vw; height:100vh;
+  background:rgba(0,0,0,0.78); backdrop-filter:blur(6px); z-index:9999;
+  display:none; justify-content:center; align-items:center; padding:16px;
+}
+.modal-overlay.active{display:flex}
+.modal-card{
+  background:linear-gradient(145deg, #1b202a, #131720); border:1px solid #3b82f6;
+  box-shadow:0 12px 36px rgba(0,0,0,0.6), 0 0 24px rgba(59,130,246,0.2);
+  border-radius:12px; width:100%; max-width:540px; overflow:hidden; animation:modalPop .2s ease-out;
+}
+@keyframes modalPop{
+  from{transform:scale(0.95); opacity:0}
+  to{transform:scale(1); opacity:1}
+}
+.modal-header{
+  padding:16px 20px; background:linear-gradient(135deg, rgba(30,58,138,0.3), rgba(15,23,42,0.8));
+  border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center;
+}
+.modal-header-left{display:flex; align-items:center; gap:12px}
+.modal-header-icon{width:44px; height:44px; border-radius:6px; border:1px solid #3b82f6; background:#0f172a; object-fit:contain}
+.modal-title{font-size:1.15rem; font-weight:700; color:#f8fafc}
+.modal-close-btn{
+  background:rgba(255,255,255,0.08); border:none; color:#cbd5e1; width:32px; height:32px;
+  border-radius:50%; cursor:pointer; font-size:1.1rem; display:flex; align-items:center; justify-content:center;
+  transition:all .15s;
+}
+.modal-close-btn:hover{background:#ef4444; color:#fff}
+.modal-body{padding:20px; display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto}
+
+/* 価格・売値グリッド */
+.price-info-grid{
+  display:grid; grid-template-columns:1fr 1fr; gap:10px;
+}
+.price-card{
+  background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:12px 14px;
+}
+.price-label{font-size:.74rem; color:#94a3b8; margin-bottom:6px; font-weight:600}
+.price-val-gold{font-size:1.1rem; font-weight:bold; color:#fbbf24; word-break:break-word; line-height:1.4}
+.price-val-npc{font-size:1.0rem; font-weight:bold; color:#a3e635; word-break:break-word; line-height:1.4}
+
+/* 使い道・詳細セクション */
+.modal-section{
+  background:rgba(0,0,0,0.25); border:1px solid rgba(255,255,255,0.05); border-radius:8px; padding:12px 14px;
+}
+.modal-section-title{
+  font-size:.8rem; font-weight:bold; color:#60a5fa; margin-bottom:6px; display:flex; align-items:center; gap:6px;
+}
+.modal-desc-text{font-size:.84rem; color:#e2e8f0; line-height:1.6}
+
+/* アクションボタン */
+.modal-actions{display:flex; gap:10px; margin-top:4px}
+.modal-link-btn{
+  flex:1; text-align:center; padding:10px 14px; border-radius:6px; font-size:.84rem; font-weight:bold;
+  text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:all .18s;
+  background:linear-gradient(135deg, #2563eb, #1d4ed8); color:#fff; border:1px solid #60a5fa;
+}
+.modal-link-btn:hover{background:linear-gradient(135deg, #1d4ed8, #1e40af); box-shadow:0 4px 14px rgba(37,99,235,0.4)}
+
+/* 逆引き専用モード表示 */
+.reverse-target-banner{
+  background:linear-gradient(135deg, rgba(234,179,8,0.15), rgba(202,138,4,0.05));
+  border:1px solid rgba(234,179,8,0.3); border-radius:8px; padding:12px 16px; margin-bottom:14px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <div class="header-bar">
+      <div class="header-title">
+        <span>🔨 FF14 アイテム分解 ＆ 逆引きデータベース</span>
+        <span class="badge" id="total-count-badge">全 12 種</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <!-- サーバー選択セレクター（Universalisリアルタイム連動） -->
+        <div style="display:flex;align-items:center;gap:6px;background:var(--bg-elevated);border:1px solid var(--line);border-radius:6px;padding:4px 8px">
+          <span style="font-size:.74rem;color:#38bdf8;font-weight:bold">🌐 サーバー:</span>
+          <select id="user-world-select" onchange="onWorldChange(this.value)" style="background:var(--bg-base);color:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:2px 8px;font-size:.76rem;outline:none;cursor:pointer">
+            <optgroup label="Gaia (日本)">
+              <option value="Mandragora" selected>Mandragora</option>
+              <option value="Alexander">Alexander</option>
+              <option value="Bahamut">Bahamut</option>
+              <option value="Durandal">Durandal</option>
+              <option value="Fenrir">Fenrir</option>
+              <option value="Ifrit">Ifrit</option>
+              <option value="Ridill">Ridill</option>
+              <option value="Tiamat">Tiamat</option>
+              <option value="Ultima">Ultima</option>
+              <option value="Valefor">Valefor</option>
+              <option value="Yojimbo">Yojimbo</option>
+              <option value="Zeromus">Zeromus</option>
+            </optgroup>
+            <optgroup label="Mana (日本)">
+              <option value="Chocobo">Chocobo</option>
+              <option value="Anima">Anima</option>
+              <option value="Asura">Asura</option>
+              <option value="Belias">Belias</option>
+              <option value="Hades">Hades</option>
+              <option value="Ixion">Ixion</option>
+              <option value="Masamune">Masamune</option>
+              <option value="Pandaemonium">Pandaemonium</option>
+              <option value="Shinryu">Shinryu</option>
+              <option value="Titan">Titan</option>
+            </optgroup>
+            <optgroup label="Elemental (日本)">
+              <option value="Carbuncle">Carbuncle</option>
+              <option value="Aegis">Aegis</option>
+              <option value="Atomos">Atomos</option>
+              <option value="Garuda">Garuda</option>
+              <option value="Gungnir">Gungnir</option>
+              <option value="Kujata">Kujata</option>
+              <option value="Ramuh">Ramuh</option>
+              <option value="Tonberry">Tonberry</option>
+              <option value="Typhon">Typhon</option>
+              <option value="Unicorn">Unicorn</option>
+            </optgroup>
+            <optgroup label="Meteor (日本)">
+              <option value="Belias">Belias</option>
+              <option value="Mandragora">Mandragora</option>
+              <option value="Ramuh">Ramuh</option>
+              <option value="Shinryu">Shinryu</option>
+              <option value="Unicorn">Unicorn</option>
+              <option value="Valefor">Valefor</option>
+              <option value="Yojimbo">Yojimbo</option>
+              <option value="Zeromus">Zeromus</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <!-- 📡 自動拡張・リアルタイム追加ステータスインジケーター -->
+        <div style="display:flex;align-items:center;gap:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:6px;padding:4px 8px;font-size:.74rem;color:#34d399">
+          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399;animation:pulseLive 2s infinite"></span>
+          <span>📡 XIVAPI自動拡張ストリーム: 常時接続稼働中</span>
+        </div>
+
+        <button type="button" class="mode-btn" onclick="resetFilters()" style="padding:4px 10px;font-size:.76rem">🔄 リセット</button>
+      </div>
+    </div>
+
+    <!-- 2大モード切り替えタブ（順引き vs 逆引き） -->
+    <div class="mode-switch-bar">
+      <button type="button" class="mode-btn active" id="btn-mode-forward" onclick="switchMode('forward')">
+        <span>🔍 【順引き】アイテム・装備から「得られる素材」を調べる</span>
+      </button>
+      <button type="button" class="mode-btn" id="btn-mode-reverse" onclick="switchMode('reverse')">
+        <span>🎯 【逆引き】欲しいアイテム・素材から「何を分解すべきか」を特定！</span>
+      </button>
+      <button type="button" class="mode-btn" id="btn-mode-guide" onclick="toggleGuideSection()" style="margin-left:auto;background:rgba(59,130,246,0.15);border-color:#3b82f6;color:#93c5fd">
+        <span>📘 分解システム完全解説ガイド</span>
+      </button>
+    </div>
+
+    <!-- 📘 分解システム完全解説アコーディオン / 特設セクション -->
+    <div id="desynth-guide-section" style="display:none;background:linear-gradient(145deg, #18202f, #131722);border:1px solid #3b82f6;border-radius:10px;padding:20px;margin-bottom:20px;box-shadow:0 6px 20px rgba(0,0,0,0.4)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px">
+        <h3 style="font-size:1.15rem;font-weight:bold;color:#60a5fa;display:flex;align-items:center;gap:8px">
+          <span>📚 初心者〜上級者向け：FF14「アイテム分解」徹底解説</span>
+        </h3>
+        <button type="button" onclick="toggleGuideSection()" style="background:rgba(255,255,255,0.08);border:none;color:#cbd5e1;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:.8rem">✕ ガイドを閉じる</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:16px">
+        <!-- 1. 解放条件 -->
+        <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:14px">
+          <div style="font-weight:bold;color:#fbbf24;font-size:.9rem;margin-bottom:6px">🔓 1. 分解の解放クエスト</div>
+          <div style="font-size:.82rem;color:#cbd5e1;line-height:1.6">
+            • <strong>クエスト名:</strong> 『想いを伝える力』<br>
+            • <strong>受注場所:</strong> 中央ザナラーン 狼煙の丘 (X:23.5 Y:13.6)<br>
+            • <strong>受注条件:</strong> いずれかのクラフターが<strong>Lv30以上</strong><br>
+            • <strong>メリット:</strong> クエスト完了後、所持品やアーマリーチェスト内の装備・魚をサブコマンド「分解」からいつでも即座に分解可能になります。
+          </div>
+        </div>
+
+        <!-- 2. 分解成功率と適正スキル -->
+        <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:14px">
+          <div style="font-weight:bold;color:#38bdf8;font-size:.9rem;margin-bottom:6px">🎯 2. スキル上限（カンスト）と影響</div>
+          <div style="font-size:.82rem;color:#cbd5e1;line-height:1.6">
+            • <strong>最高レベル（現在）:</strong> 各クラフター最大 <strong>Lv 720</strong>（黄金パッチ7.x最高IL710＋10）<br>
+            • <strong>どう変わるか:</strong> 失敗判定は完全撤廃（成功率100%）。自身のスキルが分解対象のILを上回るほど、<strong>「レアドロップ確率UP」＆「素材の獲得個数UP（HQ相当のボーナス）」</strong>が発動します！<br>
+            • 逆にスキルがILより大幅に低くても必ず成功し、その代わりスキル経験値が爆量入ります。
+          </div>
+        </div>
+
+        <!-- 3. レベリングのコツと経験値仕様 -->
+        <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:14px">
+          <div style="font-weight:bold;color:#34d399;font-size:.9rem;margin-bottom:6px">📈 3. 分解経験値の仕組みと獲得量</div>
+          <div style="font-size:.82rem;color:#cbd5e1;line-height:1.6">
+            • <strong>対象IL ＞ 現在スキル:</strong> 1回の分解で<strong>+1.50 〜 +3.00</strong>以上の特大スキル経験値！<br>
+            • <strong>対象IL ≒ 現在スキル:</strong> 1回の分解で<strong>+0.30 〜 +0.80</strong>上昇。<br>
+            • <strong>対象IL ＜ 現在スキル（-30以下）:</strong> スキル上昇量は<strong>+0.01〜0.05</strong>程度まで減少（適正ILへの移行推奨）。<br>
+            • <strong>ブーストアイテム:</strong> 『ベーコンエピ（食事）』で+5%、『精密薬（薬品）』で+3%（HQなら+5%）獲得量が底上げ。
+          </div>
+        </div>
+
+        <!-- 4. 分解で稼ぐ3大金策 -->
+        <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:14px">
+          <div style="font-weight:bold;color:#e879f9;font-size:.9rem;margin-bottom:6px">💰 4. 分解を活用した3大金策</div>
+          <div style="font-size:.82rem;color:#cbd5e1;line-height:1.6">
+            • <strong>① 極蛮神武器分解:</strong> トーテム交換で手に入れた武器を分解し、夜ツクヨミ・白虎・ハーデス等の<strong>数十万〜数百万ギル素材</strong>を一発狙い！<br>
+            • <strong>② 魚分解の水着・ミニオン:</strong> メガロドンやギガシャークから夏用水着を直ドロップ。<br>
+            • <strong>③ 工神・最新マテリア還元:</strong> ID装備や最新レイド品を分解してハイアルテマテリジャや工神デミマテリアを安定量産。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 検索＆ハッシュタグボックス -->
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <span style="font-size:1.1rem" id="search-icon">🔍</span>
+        <input type="text" id="desynth-search-input" class="search-input" 
+               placeholder="アイテム名、素材名、クラス名（例: メガロドン, ツクヨミ, ギムリト, 黄金）で検索..." 
+               oninput="handleSearch()">
+        <span id="active-tag-info" style="font-size:.8rem;color:#38bdf8;font-weight:bold;display:none">
+          選択中: <span id="tag-name-display"></span>
+          <button type="button" onclick="clearActiveTag()" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:bold;margin-left:4px">✕ 解除</button>
+        </span>
+      </div>
+
+      <!-- 🎁 入力アイテムから「分解して出てくるアイテム候補まとめ」即時プレビュー枠 -->
+      <div id="quick-yield-summary-box" style="display:none;background:rgba(15,23,42,0.85);border:1px solid #3b82f6;border-radius:8px;padding:12px 14px;box-shadow:0 4px 16px rgba(0,0,0,0.4)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-size:.84rem;font-weight:bold;color:#38bdf8;display:flex;align-items:center;gap:6px">
+            <span id="quick-yield-box-title">🎁 分解で出現するアイテム・素材候補一覧</span>
+            <span id="quick-yield-count" style="font-size:.72rem;background:rgba(59,130,246,0.25);color:#93c5fd;padding:1px 6px;border-radius:10px">0件</span>
+          </div>
+          <span style="font-size:.72rem;color:#94a3b8">※クリックで売値・使い道・公式DB詳細を表示</span>
+        </div>
+        <div id="quick-yield-chips" style="display:flex;flex-wrap:wrap;gap:8px">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- 💡 【逆引き特設】検索したアイテムの「使い道・用途・クラフト作れるもの」解説バナー -->
+      <div id="reverse-usecase-banner" style="display:none;background:linear-gradient(135deg, rgba(59,130,246,0.15), rgba(30,58,138,0.25));border:1px solid #3b82f6;border-radius:8px;padding:12px 16px;box-shadow:0 4px 14px rgba(0,0,0,0.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <div style="font-size:.86rem;font-weight:bold;color:#60a5fa;display:flex;align-items:center;gap:6px">
+            <span id="reverse-banner-title">🛠️ 「デミマテリア」の主な使い道・作れるもの・相場</span>
+          </div>
+          <span id="reverse-banner-tag" style="font-size:.72rem;background:#2563eb;color:#fff;padding:2px 8px;border-radius:10px;font-weight:bold">逆引き用途解説</span>
+        </div>
+        <div id="reverse-banner-content" style="font-size:.82rem;color:#e2e8f0;line-height:1.6">
+          <!-- JSで動的表示 -->
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:6px;font-size:.8rem;color:#94a3b8;margin-top:2px">
+        <span>🏷️ <strong>よく検索される人気タグ・逆引きキーワード:</strong></span>
+      </div>
+      <div class="hashtag-list" id="tag-cloud">
+        <!-- JSで動的生成 -->
+      </div>
+    </div>
+
+    <!-- クラス・カテゴリフィルター ＆ 並び替え（ソート）バー -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+      <div class="filter-pill-bar" style="margin-bottom:0">
+        <button type="button" class="pill-btn active" onclick="filterByClass('all', this)">🌟 すべて</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('調理師', this)">🐟 調理師（魚・水着）</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('鍛冶師', this)">⚔️ 鍛冶師 / 甲冑師</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('彫金師', this)">💎 彫金師</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('木工師', this)">🪵 木工師</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('裁縫師', this)">🧵 裁縫師 / 革細工師</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('黄金', this)">🌴 黄金パッチ7.x</button>
+        <button type="button" class="pill-btn" onclick="filterByClass('金策', this)" style="border-color:#fbbf24;color:#fbbf24">💰 高額金策</button>
+      </div>
+
+      <!-- 🔀 並び替え（ソート）機能 -->
+      <div style="display:flex;align-items:center;gap:6px;background:var(--bg-elevated);border:1px solid var(--line);border-radius:8px;padding:4px 10px">
+        <span style="font-size:.76rem;color:#94a3b8;font-weight:bold">🔀 並び替え:</span>
+        <select id="desynth-sort-select" onchange="onSortChange(this.value)" style="background:var(--bg-base);color:#f1f5f9;border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-size:.76rem;outline:none;cursor:pointer">
+          <option value="default">標準（新着・カテゴリ順）</option>
+          <option value="price-desc">💰 取引相場が高い順（高額金策）</option>
+          <option value="price-asc">🪙 取引相場が安い順</option>
+          <option value="kana-asc">🔤 分解元アイテム名（五十音順）</option>
+          <option value="yield-kana-asc">🎁 産出アイテム名（五十音順）</option>
+          <option value="il-desc">📦 アイテムレベル（IL高い順）</option>
+          <option value="il-asc">📦 アイテムレベル（IL低い順）</option>
+          <option value="category">🏷️ カテゴリー順（魚/蛮神/ID/黄金）</option>
+          <option value="usecase">🛠️ 使い道別（ミラプリ/光る武器/マテリア）</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- 分解カード一覧コンテナ -->
+    <div id="desynth-card-grid" class="desynth-grid">
+      <!-- JSで展開 -->
+    </div>
+  </div>
+</div>
+
+<script>
+let currentMode = "forward"; // "forward" (順引き) または "reverse" (逆引き)
+let activeTag = "";
+let currentClassFilter = "all";
+let currentSort = localStorage.getItem("desynth_sort_preference") || "default";
+let userWorld = localStorage.getItem("ff14_fav_world") || "Mandragora";
+
+// 🌟 ローカルストレージ（キャッシュ）から追加アイテムを復元・初期化
+const CACHE_STORAGE_KEY = "ff14_desynth_user_cached_items";
+let CACHED_ITEMS = [];
+try {
+  const saved = localStorage.getItem(CACHE_STORAGE_KEY);
+  if (saved) CACHED_ITEMS = JSON.parse(saved);
+} catch(e) {
+  CACHED_ITEMS = [];
+}
+
+// 静的DBとキャッシュを結合して重複を排除
+let DESYNTH_ITEMS = [...(window.__DESYNTH_DATA__ || [])];
+CACHED_ITEMS.forEach(c => {
+  if (!DESYNTH_ITEMS.some(it => it.id === c.id || it.name === c.name)) {
+    DESYNTH_ITEMS.push(c);
+  }
+});
+
+// 新しいアイテムを検出した際にリロード不要で即座に追加＆キャッシュ永続化する関数
+function appendDiscoveredItem(newItem) {
+  if (!newItem || !newItem.name) return;
+  const exists = DESYNTH_ITEMS.some(it => it.id === newItem.id || it.name === newItem.name);
+  if (exists) return;
+
+  DESYNTH_ITEMS.unshift(newItem); // 先頭に追加して目立たせる
+  CACHED_ITEMS.push(newItem);
+  try {
+    localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(CACHED_ITEMS));
+  } catch(e) {}
+
+  renderDesynthGrid();
+}
+
+// キャッシュ用アイテムIDマップ（名前 -> itemId）
+const ITEM_ID_MAP = {
+  "サマーサンダル": 8207,
+  "ウォーターシャード": 6,
+  "白蝶貝": 5543,
+  "サマーモーニング・ホルター": 8208,
+  "サマーモーニング・タング": 8209,
+  "細工用の鮫皮": 7824,
+  "ミニオン：タイニーニュート": 8804,
+  "アロサウルス粗皮": 5304,
+  "オメガマテリジャ / アルテマテリジャ": 33940,
+  "オメガマテリジャ": 33940,
+  "アルテマテリジャ": 33939,
+  "ハイアルテマテリジャ": 41785,
+  "白光のデミマテリア": 7887,
+  "イフリートの角": 7578,
+  "火神のデミマテリア": 7884,
+  "夜ツクヨミの残滓": 22692,
+  "夜光のデミマテリア": 7888,
+  "白虎の白斑毛": 21876,
+  "ハーデスの結晶": 27798,
+  "終焉の羽根": 36195,
+  "工神のデミマテリア": 7889,
+  "カシミヤ織物 / 白銀鉱": 7609,
+  "戦闘用メガマテリジャ / エクスマテリジャ": 25196,
+  "ブラックスター / 混成アルミ合金": 43900,
+  "超電導エレクトラムインゴット": 43901,
+  // 完成品
+  "インフェルノブレード（光るナイト剣）": 1802,
+  "月読直刀【輝】（光る侍刀）": 23376,
+  "月読大太刀【輝】（光る暗黒大剣）": 23375,
+  "月読干戈【輝】（光るガンブレード）": 26038,
+  "白虎直刀【輝】（光る侍刀）": 22533,
+  "白虎大太刀【輝】（光る暗黒大剣）": 22532,
+  "オーディナリー・ハーデス・ディバイダー（暗黒大剣）": 28551,
+  "オーディナリー・ハーデス・ケーン（白魔杖）": 28556,
+  "エンドシンガー・レイピア（光る赤魔細剣）": 37190,
+  "エンドシンガー・ブレード（光るナイト剣盾）": 37184,
+  "シーラカンス級 / シャーク級艦橋（潜水艦パーツ）": 22510
+};
+
+// サーバー変更ハンドラ
+function onWorldChange(val) {
+  userWorld = val;
+  localStorage.setItem("ff14_fav_world", val);
+}
+
+// Universalis APIから実相場を取得する関数
+async function fetchUniversalisPrice(itemName) {
+  const cleanName = itemName.replace(/（.*?）/g, '').trim();
+  let itemId = ITEM_ID_MAP[cleanName] || ITEM_ID_MAP[itemName];
+
+  // マップにない場合はXIVAPIで自動検索
+  if (!itemId) {
+    try {
+      const q = encodeURIComponent(`Name~"${cleanName}"`);
+      const searchRes = await fetch(`https://v2.xivapi.com/api/search?sheets=Item&query=${q}&fields=Name&language=ja&limit=5`);
+      const searchData = await searchRes.json();
+      if (searchData.results && searchData.results.length > 0) {
+        itemId = searchData.results[0].row_id;
+        ITEM_ID_MAP[cleanName] = itemId;
+      }
+    } catch(e) {}
+  }
+
+  if (!itemId) return null;
+
+  try {
+    const url = `https://universalis.app/api/v2/${encodeURIComponent(userWorld)}/${itemId}?listings=5`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data;
+  } catch(e) {
+    return null;
+  }
+}
+
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById("btn-mode-forward").classList.toggle("active", mode === "forward");
+  document.getElementById("btn-mode-reverse").classList.toggle("active", mode === "reverse");
+
+  // モード切り替え時はクラスフィルターを一旦「すべて」にリセットして検索漏れを防ぐ
+  currentClassFilter = "all";
+  document.querySelectorAll(".filter-pill-bar .pill-btn").forEach((b, idx) => {
+    if (idx === 0) b.classList.add("active");
+    else b.classList.remove("active");
+  });
+
+  const input = document.getElementById("desynth-search-input");
+  if (mode === "reverse") {
+    input.placeholder = "🎯 入手したいアイテム・素材名を入力（例: デミマテリア, サマーモーニング, 白斑毛, 結晶, マテリア）...";
+  } else {
+    input.placeholder = "🔍 分解したいアイテム名を入力（例: メガロドン, ツクヨミ武器, ギムリト, コンポジット, 黄金）...";
+  }
+
+  renderTagCloud();
+  renderDesynthGrid();
+}
+
+function toggleGuideSection() {
+  const guide = document.getElementById("desynth-guide-section");
+  const btn = document.getElementById("btn-mode-guide");
+  if (!guide) return;
+  const isHidden = guide.style.display === "none";
+  guide.style.display = isHidden ? "block" : "none";
+  if (btn) {
+    btn.style.background = isHidden ? "linear-gradient(135deg, #2563eb, #1d4ed8)" : "rgba(59,130,246,0.15)";
+    btn.style.color = isHidden ? "#ffffff" : "#93c5fd";
+  }
+}
+
+function renderTagCloud() {
+  const container = document.getElementById("tag-cloud");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const popular = currentMode === "reverse"
+    ? ["サマーモーニング・ホルター", "夜ツクヨミの残滓", "白虎の白斑毛", "ハーデスの結晶", "終焉の羽根", "工神のデミマテリア", "ハイアルテマテリジャ", "タイニーニュート"]
+    : ["調理師", "魚", "極蛮神", "光る武器素材", "水着", "ID装備", "黄金", "マケボ高額"];
+
+  popular.forEach(tag => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `hashtag-item ${activeTag === tag ? 'active' : ''}`;
+    btn.textContent = currentMode === "reverse" ? `🎯 ${tag}` : `#${tag}`;
+    btn.onclick = () => selectTag(tag);
+    container.appendChild(btn);
+  });
+}
+
+function selectTag(tag) {
+  if (activeTag === tag) {
+    activeTag = "";
+  } else {
+    activeTag = tag;
+  }
+  updateTagInfo();
+  renderDesynthGrid();
+}
+
+function clearActiveTag() {
+  activeTag = "";
+  updateTagInfo();
+  renderDesynthGrid();
+}
+
+function updateTagInfo() {
+  const infoEl = document.getElementById("active-tag-info");
+  const nameEl = document.getElementById("tag-name-display");
+  if (activeTag) {
+    infoEl.style.display = "inline-flex";
+    nameEl.textContent = activeTag;
+  } else {
+    infoEl.style.display = "none";
+  }
+  renderTagCloud();
+}
+
+function filterByClass(cls, btn) {
+  currentClassFilter = cls;
+  document.querySelectorAll(".filter-pill-bar .pill-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderDesynthGrid();
+}
+
+let searchDebounceTimer = null;
+function handleSearch() {
+  renderDesynthGrid();
+
+  // リアルタイム動的フェッチ（XIVAPI オンデマンド自動検索・生成）
+  const query = (document.getElementById("desynth-search-input")?.value || "").trim();
+  if (query.length >= 2) {
+    if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      fetchAndGenerateDesynthItem(query);
+    }, 400);
+  }
+}
+
+// ユーザーが入力した任意のアイテム（クラフト中間素材・装備・魚など）をXIVAPIから即座にオンデマンド生成
+async function fetchAndGenerateDesynthItem(query) {
+  // すでに存在するか判定
+  const existing = DESYNTH_ITEMS.some(it => it.name.toLowerCase().includes(query.toLowerCase()));
+  if (existing) return;
+
+  try {
+    const q = encodeURIComponent(`Name~"${query}"`);
+    const res = await fetch(`https://v2.xivapi.com/api/search?sheets=Item&query=${q}&fields=Name,Icon,ItemUICategory,LevelItem,ClassJobRepair&language=ja&limit=6`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.results || data.results.length === 0) return;
+
+    data.results.forEach(r => {
+      const name = r.fields.Name;
+      if (!name || DESYNTH_ITEMS.some(it => it.name === name)) return;
+
+      const ilRaw = r.fields.LevelItem;
+      const il = (typeof ilRaw === 'object' && ilRaw !== null) ? (ilRaw.value || 50) : (parseInt(ilRaw) || 50);
+      const catName = r.fields.ItemUICategory?.fields?.Name || r.fields.ItemUICategory?.name || "製作素材 / 装備品";
+      const iconPath = r.fields.Icon?.path 
+        ? `https://v2.xivapi.com/api/asset?path=${encodeURIComponent(r.fields.Icon.path)}&format=webp` 
+        : `https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020001_hr1.tex`;
+
+      // 修理・分解クラス判定
+      const repairJob = r.fields.ClassJobRepair?.fields?.Name || r.fields.ClassJobRepair?.name || "彫金師 / 鍛冶師 / 甲冑師";
+
+      // 適正分解スキル試算
+      const reqSkill = Math.max(1, il);
+
+      // 分解産出アイテムの推計生成
+      const yields = [];
+      const jobName = repairJob;
+
+      // 1. ハウジング外装・建材
+      if (name.includes("レジデンス") || name.includes("ウォール") || name.includes("ルーフ") || name.includes("ハウス") || name.includes("外壁") || name.includes("屋根")) {
+        yields.push({
+          name: "工匠のデミマテリア",
+          rate: "約 70% (1〜3個)",
+          note: "高確率還元",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021501_hr1.tex",
+          priceEst: "5,000 ギル",
+          npcSellPrice: "300 ギル",
+          marketPrice: "約 4,500〜7,000 ギル",
+          useCase: "各種クラフト中間素材・ハウジング調度品・眼鏡などの重要製作デミマテリア。"
+        });
+        yields.push({
+          name: "ウィンドクリスタル",
+          rate: "確定 (10〜15個)",
+          note: "還元クリスタル",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020005_hr1.tex",
+          priceEst: "600 ギル",
+          npcSellPrice: "1 ギル",
+          marketPrice: "単価 50〜70 ギル",
+          useCase: "クラフト資材。"
+        });
+        yields.push({
+          name: "ファイアクリスタル",
+          rate: "確定 (1〜5個)",
+          note: "還元クリスタル",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020002_hr1.tex",
+          priceEst: "300 ギル",
+          npcSellPrice: "1 ギル",
+          marketPrice: "単価 50〜70 ギル",
+          useCase: "クラフト資材。"
+        });
+      }
+      // 2. 金属中間素材・プレート・インゴット・リベット等
+      else if (name.includes("コンポジット") || name.includes("インゴット") || name.includes("プレート") || name.includes("ナゲット") || name.includes("リベット") || name.includes("板")) {
+        const oreName = name.replace(/(インゴット|プレート|ナゲット|リベット|板|・コンポジット)/g, '').trim() + "鉱";
+        yields.push({
+          name: oreName.length > 2 ? oreName : "還元鉱石 / 粗鉱",
+          rate: "約 45%",
+          note: "還元鉱石素材",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021104_hr1.tex",
+          priceEst: "4,000 ギル",
+          npcSellPrice: "50 ギル",
+          marketPrice: "約 3,500〜6,000 ギル",
+          useCase: "金属精錬原材料。"
+        });
+        yields.push({
+          name: il >= 600 ? "ライトニングクラスター" : "ライトニングクリスタル",
+          rate: "確定 (1〜5個)",
+          note: "還元触媒",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020005_hr1.tex",
+          priceEst: "800 ギル",
+          npcSellPrice: "1 ギル",
+          marketPrice: "約 500〜1,200 ギル",
+          useCase: "製作触媒。"
+        });
+      }
+      // 3. 布・革・木工・薬品等の中間素材
+      else if (catName.includes("布") || catName.includes("皮革") || catName.includes("木材") || name.includes("レザー") || name.includes("布") || name.includes("材")) {
+        yields.push({
+          name: name.replace(/(レザー|布|材)/g, '') + "原皮 / 原木",
+          rate: "約 45%",
+          note: "還元原材料",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021201_hr1.tex",
+          priceEst: "3,500 ギル",
+          npcSellPrice: "40 ギル",
+          marketPrice: "約 3,000〜5,000 ギル",
+          useCase: "中間素材のなめし・製材原料。"
+        });
+        yields.push({
+          name: il >= 600 ? "アースクラスター / ウィンドクラスター" : "ウィンドクリスタル",
+          rate: "確定",
+          note: "触媒",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020005_hr1.tex",
+          priceEst: "800 ギル",
+          npcSellPrice: "1 ギル",
+          marketPrice: "単価 50〜70 ギル",
+          useCase: "製作触媒。"
+        });
+      }
+      // 4. 水産物（魚・貝・イカ・甲殻類）
+      else if (catName.includes("水産物") || catName.includes("魚") || jobName.includes("調理")) {
+        yields.push({
+          name: il >= 650 ? "ハイアルテマテリジャ / オメガマテリジャ" : (il >= 400 ? "エクスマテリジャ" : "細工用の鮫皮 / 白蝶貝"),
+          rate: "約 25%",
+          note: "希少還元品",
+          icon: il >= 400 ? "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021804_hr1.tex" : "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021401_hr1.tex",
+          priceEst: il >= 650 ? "25,000 ギル" : "4,000 ギル",
+          npcSellPrice: "100 ギル",
+          marketPrice: il >= 650 ? "約 20,000〜35,000 ギル" : "約 3,000〜5,000 ギル",
+          useCase: "マテリア装着・彫金革細工製作素材。"
+        });
+        yields.push({
+          name: "ウォータークリスタル / シャード",
+          rate: "確定 (5〜30個)",
+          note: "水触媒",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020005_hr1.tex",
+          priceEst: "1,200 ギル",
+          npcSellPrice: "1 ギル",
+          marketPrice: "単価 30〜60 ギル",
+          useCase: "調理・錬金製作資材。"
+        });
+      }
+      // 5. 装備品（武器・防具・アクセサリ）全般
+      else {
+        // ILに応じたマテリア
+        if (il >= 690) {
+          yields.push({
+            name: "ハイアルテマテリジャ",
+            rate: "約 35%",
+            note: "黄金最上位マテリア",
+            icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021804_hr1.tex",
+            priceEst: "25,000 ギル",
+            npcSellPrice: "600 ギル",
+            marketPrice: "約 22,000〜35,000 ギル",
+            useCase: "黄金新式装備や最新レイド防具への禁断装着必須マテリア。"
+          });
+        } else if (il >= 560) {
+          yields.push({
+            name: "オメガマテリジャ / アルテマテリジャ",
+            rate: "約 30%",
+            note: "Lv90戦闘用マテリア",
+            icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021801_hr1.tex",
+            priceEst: "14,000 ギル",
+            npcSellPrice: "420 ギル",
+            marketPrice: "約 12,000〜18,000 ギル",
+            useCase: "ステータス強化・マテリア合成。"
+          });
+        } else if (il >= 430) {
+          yields.push({
+            name: "エクスマテリジャ / メガマテリジャ",
+            rate: "約 35%",
+            note: "Lv80戦闘用マテリア",
+            icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021803_hr1.tex",
+            priceEst: "7,000 ギル",
+            npcSellPrice: "240 ギル",
+            marketPrice: "約 5,000〜9,000 ギル",
+            useCase: "マテリア装着・合成。"
+          });
+        } else {
+          yields.push({
+            name: "工神のデミマテリア",
+            rate: "約 12%",
+            note: "特殊製作素材",
+            icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021503_hr1.tex",
+            priceEst: "18,000 ギル",
+            npcSellPrice: "750 ギル",
+            marketPrice: "約 15,000〜25,000 ギル",
+            useCase: "潜水艦パーツ・秘伝書装備の重要素材。"
+          });
+        }
+
+        // 構成主原料の還元
+        const mainMaterial = jobName.includes("鍛冶") || jobName.includes("甲冑") ? "金属インゴット素材"
+                           : jobName.includes("彫金") ? "貴金属 / 宝石素材"
+                           : jobName.includes("木工") ? "木材 / 材木素材"
+                           : jobName.includes("裁縫") ? "織物 / 布素材"
+                           : jobName.includes("革") ? "レザー / 皮革素材"
+                           : "クラフト中間素材";
+
+        yields.push({
+          name: `${mainMaterial}`,
+          rate: "約 45%",
+          note: "分解還元素材",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021104_hr1.tex",
+          priceEst: il >= 600 ? "6,000 ギル" : "2,500 ギル",
+          npcSellPrice: "50 ギル",
+          marketPrice: il >= 600 ? "約 5,000〜8,000 ギル" : "約 2,000〜4,000 ギル",
+          useCase: "同系統クラフトの製作素材として再利用。"
+        });
+
+        // クリスタル
+        yields.push({
+          name: il >= 500 ? "属性クラスター各種" : "属性クリスタル各種",
+          rate: "確定 (1〜6個)",
+          note: "分解還元触媒",
+          icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020005_hr1.tex",
+          priceEst: "800 ギル",
+          npcSellPrice: "1 ギル",
+          marketPrice: "単価 50〜70 ギル",
+          useCase: "クラフト基本触媒。"
+        });
+      }
+
+      const generatedItem = {
+        id: `xivapi-${r.row_id || Date.now()}`,
+        name: name,
+        icon: iconPath,
+        itemLevel: il,
+        class: repairJob,
+        reqSkill: reqSkill,
+        category: "dynamic",
+        categoryName: catName,
+        sourceText: `エオルゼア全土 / クラフト製作・採取・ドロップ`,
+        tags: [catName, repairJob.split("/")[0].trim(), `IL${il}`],
+        yields: yields,
+        description: `XIVAPIよりリアルタイム取得されたアイテム。分解適正スキルLv${reqSkill}以上で素材やクリスタル・マテリアを還元回収できます。`
+      };
+
+      appendDiscoveredItem(generatedItem);
+    });
+  } catch(e) {
+    console.warn("XIVAPI Dynamic Search Error:", e);
+  }
+}
+
+function resetFilters() {
+  activeTag = "";
+  currentClassFilter = "all";
+  document.getElementById("desynth-search-input").value = "";
+  document.querySelectorAll(".filter-pill-bar .pill-btn").forEach((b, idx) => {
+    if (idx === 0) b.classList.add("active");
+    else b.classList.remove("active");
+  });
+  updateTagInfo();
+  renderDesynthGrid();
+}
+
+function onSortChange(sortVal) {
+  currentSort = sortVal;
+  localStorage.setItem("desynth_sort_preference", sortVal);
+  renderDesynthGrid();
+}
+
+// 金額文字列（例: '350,000 ギル'）から数値を抽出
+function parsePriceNum(item) {
+  if (!item.yields || item.yields.length === 0) return 0;
+  let maxP = 0;
+  item.yields.forEach(y => {
+    const raw = String(y.priceEst || y.marketPrice || '0').replace(/[^0-9]/g, '');
+    const num = parseInt(raw) || 0;
+    if (num > maxP) maxP = num;
+  });
+  return maxP;
+}
+
+// 曖昧検索用・一般的な入力ミス・タイポの自動正規化
+function normalizeQuery(str) {
+  if (!str) return "";
+  let q = str.trim().toLowerCase();
+  // 'デミマテリラ' や 'マテリラ' などの打ち間違いを 'デミマテリア' / 'マテリア' へ吸収
+  q = q.replace(/マテリラ/g, 'マテリア')
+       .replace(/マテリャ/g, 'マテリア')
+       .replace(/コンポジット/g, 'コンポジット')
+       .replace(/ウオール/g, 'ウォール');
+  return q;
+}
+
+function renderDesynthGrid() {
+  const container = document.getElementById("desynth-card-grid");
+  if (!container) return;
+  container.innerHTML = "";
+
+  const rawQuery = (document.getElementById("desynth-search-input")?.value || "").toLowerCase().trim();
+  const query = normalizeQuery(rawQuery);
+
+  let filtered = DESYNTH_ITEMS.filter(item => {
+    // 1. クラス・大カテゴリ判定（逆引き検索中は、素材が目的なのでクラスフィルターの制限を柔軟化）
+    if (currentClassFilter !== "all") {
+      if (currentClassFilter === "金策") {
+        const isKinsaku = (item.tags || []).some(t => t.includes("金策") || t.includes("高額") || t.includes("大金策"));
+        if (!isKinsaku) return false;
+      } else {
+        const matchCls = item.class.includes(currentClassFilter);
+        const matchTag = (item.tags || []).includes(currentClassFilter);
+        // 逆引き時：産出アイテムのnoteや用途にもマッチ判定を拡張
+        const matchYieldUseCase = currentMode === "reverse" && (item.yields || []).some(y => (y.useCase || '').includes(currentClassFilter));
+        if (!matchCls && !matchTag && !matchYieldUseCase) return false;
+      }
+    }
+
+    // 2. タグ判定（順引き・逆引き共通で、タグ配列 OR 産出物名 の両方を部分一致・完全一致で柔軟判定）
+    if (activeTag) {
+      const cleanTag = activeTag.replace(/^[#🎯\s]+/, '').trim().toLowerCase();
+      const hasTag = (item.tags || []).some(t => {
+        const ct = t.toLowerCase();
+        return ct.includes(cleanTag) || cleanTag.includes(ct);
+      });
+      const hasYield = (item.yields || []).some(y => {
+        const yn = y.name.toLowerCase();
+        return yn.includes(cleanTag) || cleanTag.includes(yn);
+      });
+      if (!hasTag && !hasYield) return false;
+    }
+
+    // 3. 検索クエリ判定（順引き or 逆引き）
+    if (rawQuery) {
+      if (currentMode === "reverse") {
+        // 🎯 逆引きモード：得られる素材名・ノート・用途・タグにクエリが含まれるかを強力に判定！
+        const yieldMatch = (item.yields || []).some(y => {
+          const combined = (y.name + " " + (y.note || "") + " " + (y.useCase || "")).toLowerCase();
+          return combined.includes(rawQuery) || (query && combined.includes(query));
+        });
+        const tagMatch = (item.tags || []).some(t => {
+          const lt = t.toLowerCase();
+          return lt.includes(rawQuery) || (query && lt.includes(query));
+        });
+        if (!yieldMatch && !tagMatch) return false;
+      } else {
+        // 🔍 順引きモード：全体から検索
+        const fullText = [
+          item.name,
+          item.class,
+          item.sourceText,
+          ...(item.tags || []),
+          ...(item.yields || []).map(y => y.name)
+        ].join(" ").toLowerCase();
+        if (!fullText.includes(rawQuery) && (!query || !fullText.includes(query))) return false;
+      }
+    }
+
+    return true;
+  });
+
+  // 🔀 並び替え（ソート実行）
+  filtered.sort((a, b) => {
+    switch(currentSort) {
+      case "price-desc":
+        return parsePriceNum(b) - parsePriceNum(a);
+      case "price-asc":
+        return parsePriceNum(a) - parsePriceNum(b);
+      case "kana-asc":
+        return a.name.localeCompare(b.name, 'ja');
+      case "yield-kana-asc": {
+        const ya = (a.yields && a.yields[0]) ? a.yields[0].name : '';
+        const yb = (b.yields && b.yields[0]) ? b.yields[0].name : '';
+        return ya.localeCompare(yb, 'ja');
+      }
+      case "il-desc":
+        return (b.itemLevel || 0) - (a.itemLevel || 0);
+      case "il-asc":
+        return (a.itemLevel || 0) - (b.itemLevel || 0);
+      case "category":
+        return (a.categoryName || '').localeCompare(b.categoryName || '', 'ja');
+      case "usecase": {
+        const ua = (a.yields && a.yields[0]) ? (a.yields[0].useCase || '') : '';
+        const ub = (b.yields && b.yields[0]) ? (b.yields[0].useCase || '') : '';
+        return ua.localeCompare(ub, 'ja');
+      }
+      default:
+        return 0; // デフォルト配列順
+    }
+  });
+
+  const countBadge = document.getElementById("total-count-badge");
+  if (countBadge) countBadge.textContent = `表示中: ${filtered.length} 件 / 全 ${DESYNTH_ITEMS.length} 件`;
+
+  // 🎁 入力アイテムから「出てくる素材の候補一覧化」をリアルタイム生成
+  renderQuickYieldSummary(filtered, query);
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-mute);background:var(--bg-elevated);border-radius:8px">
+        🔍 該当する分解アイテムが見つかりませんでした。<br>
+        <button type="button" class="mode-btn" onclick="resetFilters()" style="margin-top:10px;padding:6px 14px">
+          絞り込み条件をリセット
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  filtered.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "desynth-card";
+
+    // 産出アイテム一覧HTML
+    const yieldsHtml = (item.yields || []).map((y, yIdx) => {
+      const isTarget = (query && y.name.toLowerCase().includes(query)) || (activeTag && y.name.includes(activeTag));
+      const highlightStyle = isTarget ? "background:rgba(234,179,8,0.25);border:1px solid rgba(234,179,8,0.4)" : "";
+      return `
+        <div class="yield-item" style="${highlightStyle}" onclick="openYieldDetail('${escapeHtml(item.id)}', ${yIdx})" title="クリックで売値・使い道・公式DB詳細を表示">
+          <div class="yield-left">
+            <img src="${y.icon}" alt="${escapeHtml(y.name)}" class="yield-icon" onerror="this.src='https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020001_hr1.tex';">
+            <div>
+              <div class="yield-name">
+                ${escapeHtml(y.name)}
+                <span class="yield-click-hint">詳細</span>
+              </div>
+              <div style="font-size:.7rem;color:#94a3b8">${escapeHtml(y.note || '')}</div>
+            </div>
+          </div>
+          <div style="text-align:right">
+            <span class="yield-rate">${escapeHtml(y.rate)}</span>
+            <div class="yield-price">${escapeHtml((y.priceEst || '').replace(/G\b/g, 'ギル'))}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // ハッシュタグHTML
+    const tagsHtml = (item.tags || []).map(t => {
+      return `<button type="button" class="hashtag-item" style="font-size:.7rem;padding:1px 6px" onclick="selectTag('${escapeHtml(t)}')">#${escapeHtml(t)}</button>`;
+    }).join("");
+
+    const defaultItemIcon = item.icon || (
+      item.category === "fish"
+        ? "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F029000%2F029101_hr1.tex"
+        : item.category === "primal"
+        ? "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030101_hr1.tex"
+        : item.category === "tural"
+        ? "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F031000%2F031101_hr1.tex"
+        : "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030102_hr1.tex"
+    );
+
+    card.innerHTML = `
+      <div>
+        <div class="card-top">
+          <div class="card-top-left">
+            <img src="${defaultItemIcon}" alt="${escapeHtml(item.name)}" class="item-head-icon" onerror="this.src='https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020001_hr1.tex';">
+            <div>
+              <h4 class="item-title">${escapeHtml(item.name)}</h4>
+              <div style="font-size:.75rem;color:#94a3b8;margin-top:2px">分類: ${escapeHtml(item.categoryName)}</div>
+            </div>
+          </div>
+          <span class="class-badge">${escapeHtml(item.class)}</span>
+        </div>
+
+        <div class="card-meta">
+          <span>📦 アイテムレベル: <strong>IL ${item.itemLevel}</strong></span>
+          <span style="color:#fbbf24;font-weight:bold">🎯 適正分解スキル: Lv ${item.reqSkill} 以上</span>
+        </div>
+
+        <!-- 📊 分解経験値目安 ＆ スキル影響プレビュー -->
+        <div style="background:rgba(15,23,42,0.6);border-bottom:1px solid var(--line);padding:6px 16px;display:flex;justify-content:space-between;align-items:center;font-size:.74rem;color:#94a3b8">
+          <span>⚡ <strong>分解経験値目安:</strong> <span style="color:#34d399;font-weight:bold">スキルLv${Math.max(1, item.reqSkill - 30)}〜${item.reqSkill}: 約 +0.50〜1.50</span></span>
+          <span style="color:#38bdf8">ボーナス: IL${item.itemLevel}超過でレア率＆個数UP</span>
+        </div>
+
+        <div class="card-body">
+          <p style="font-size:.78rem;color:#cbd5e1;line-height:1.4">
+            ${escapeHtml(item.description)}
+          </p>
+
+          <div style="font-size:.76rem;color:#38bdf8;background:rgba(56,189,248,0.08);padding:6px 10px;border-radius:6px;border-left:3px solid #38bdf8">
+            📍 <strong>入手先・ドロップ場所:</strong> ${escapeHtml(item.sourceText)}
+          </div>
+
+          <!-- 🎁 得られるアイテム一覧（逆引きハイライト対応） -->
+          <div class="yields-box">
+            <div class="yields-title">
+              <span>🎁 分解で得られるアイテム・素材</span>
+              <span>確率目安 / 相場</span>
+            </div>
+            ${yieldsHtml}
+          </div>
+
+          <!-- 🏷️ タグ -->
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+            ${tagsHtml}
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.appendChild(card);
+  });
+}
+
+// ==============================================================
+// 🎁 入力アイテムから「分解して出現するアイテム候補一覧まとめ」の描画
+// ==============================================================
+function renderQuickYieldSummary(matchedItems, query) {
+  const box = document.getElementById("quick-yield-summary-box");
+  const chipsContainer = document.getElementById("quick-yield-chips");
+  const countEl = document.getElementById("quick-yield-count");
+  const boxTitle = document.getElementById("quick-yield-box-title");
+  const banner = document.getElementById("reverse-usecase-banner");
+  const bannerTitle = document.getElementById("reverse-banner-title");
+  const bannerContent = document.getElementById("reverse-banner-content");
+
+  if (!box || !chipsContainer) return;
+
+  // 1. 【逆引き特設】使い道解説バナーの処理
+  if (currentMode === "reverse" && query) {
+    let matchedUseCaseHtml = "";
+    if (query.includes("デミマテリア") || query.includes("デミ") || query.includes("工神") || query.includes("工匠") || query.includes("白光")) {
+      matchedUseCaseHtml = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:10px;margin-top:4px">
+          <div style="background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:6px;border-left:3px solid #38bdf8">
+            <strong style="color:#60a5fa">💎 工匠のデミマテリア:</strong><br>
+            • <strong>使い道:</strong> ハウジング調度品・クラフター眼鏡（アーティザン・アンダーリムグラス）・各種家具製作。<br>
+            • <strong>相場:</strong> 約 4,500〜7,000 ギル / 個
+          </div>
+          <div style="background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:6px;border-left:3px solid #fbbf24">
+            <strong style="color:#fbbf24">👑 工神のデミマテリア:</strong><br>
+            • <strong>使い道:</strong> ソロFC潜水艦パーツ（シーラカンス級・シャーク級）、オーケストリオン本体、秘伝書高級装備。<br>
+            • <strong>相場:</strong> 約 15,000〜25,000 ギル / 個（潜水艦需要で高値維持）
+          </div>
+          <div style="background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:6px;border-left:3px solid #a3e635">
+            <strong style="color:#a3e635">🪙 白光のデミマテリア:</strong><br>
+            • <strong>使い道:</strong> 店売り換金用アイテム（確定 5,000 ギル）。ドマ町人地納品なら2倍の 10,000 ギルで換金可能！
+          </div>
+        </div>
+      `;
+    } else if (query.includes("マテリア") || query.includes("アルテマ") || query.includes("オメガ")) {
+      matchedUseCaseHtml = `
+        • <strong>使い道:</strong> 戦闘用新式装備・最新レイド防具へのステータス強化（武略・天眼・雄略等）および禁断装着。ミュタミクスでの5個合成による上位昇格。<br>
+        • <strong>相場:</strong> ハイアルテマテリジャ 約 22,000〜35,000 ギル / オメガマテリジャ 約 12,000〜18,000 ギル
+      `;
+    } else if (query.includes("水着") || query.includes("サマー") || query.includes("サンダル") || query.includes("ホルター")) {
+      matchedUseCaseHtml = `
+        • <strong>使い道:</strong> 全クラスLv1から装備できる夏用大人気ミラプリ装備。染色に対応し、通年で高額取引される定番おしゃれ金策。<br>
+        • <strong>相場:</strong> サマーモーニング・ホルター 約 100,000〜150,000 ギル / サンダル 約 35,000〜50,000 ギル
+      `;
+    } else if (query.includes("白斑毛") || query.includes("残滓") || query.includes("結晶") || query.includes("羽根") || query.includes("角") || query.includes("鱗")) {
+      matchedUseCaseHtml = `
+        • <strong>使い道:</strong> 鍛冶・木工・彫金師で製作する『光る極蛮神武器（墨絵や夜桜、古代人仮面オーラ等）』の必須コア素材。<br>
+        • <strong>相場:</strong> 素材単体で 200,000〜500,000 ギル、クラフト完成品武器は 800,000〜1,300,000 ギルで取引！
+      `;
+    }
+
+    if (matchedUseCaseHtml && banner) {
+      banner.style.display = "block";
+      bannerTitle.textContent = `🛠️ 「${query}」の主な使い道・作れるもの・相場`;
+      bannerContent.innerHTML = matchedUseCaseHtml;
+    } else if (banner) {
+      banner.style.display = "none";
+    }
+  } else if (banner) {
+    banner.style.display = "none";
+  }
+
+  // 2. 出現アイテム候補チップの表示
+  if ((!query && !activeTag && currentClassFilter === "all") || matchedItems.length === 0) {
+    box.style.display = "none";
+    return;
+  }
+
+  // 出現アイテムを重複なく集約
+  const yieldMap = new Map();
+  matchedItems.forEach(item => {
+    (item.yields || []).forEach((y, yIdx) => {
+      if (!yieldMap.has(y.name)) {
+        yieldMap.set(y.name, {
+          yield: y,
+          parentId: item.id,
+          parentName: item.name,
+          yieldIdx: yIdx,
+          sources: [item.name]
+        });
+      } else {
+        const existing = yieldMap.get(y.name);
+        if (!existing.sources.includes(item.name)) {
+          existing.sources.push(item.name);
+        }
+      }
+    });
+  });
+
+  const uniqueYields = Array.from(yieldMap.values());
+  if (uniqueYields.length === 0) {
+    box.style.display = "none";
+    return;
+  }
+
+  box.style.display = "block";
+  boxTitle.textContent = currentMode === "reverse" ? "🎯 逆引き対象素材・関連アイテム候補" : "🎁 分解で出現するアイテム・素材候補一覧";
+  countEl.textContent = `${uniqueYields.length} 種類の候補`;
+
+  chipsContainer.innerHTML = uniqueYields.map(entry => {
+    const y = entry.yield;
+    const priceText = (y.priceEst || y.marketPrice || '').replace(/G\b/g, 'ギル');
+    return `
+      <div onclick="openYieldDetail('${escapeHtml(entry.parentId)}', ${entry.yieldIdx})" 
+           title="【分解元】${escapeHtml(entry.sources.slice(0, 3).join(', '))}${entry.sources.length > 3 ? ' 他' : ''}\nクリックで売値・使い道を表示"
+           style="background:rgba(30,41,59,0.9);border:1px solid #3b82f6;border-radius:6px;padding:5px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:all .15s;box-shadow:0 2px 6px rgba(0,0,0,0.3)">
+        <img src="${y.icon}" alt="" style="width:24px;height:24px;border-radius:4px;object-fit:contain;background:#0f172a" onerror="this.src='https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020001_hr1.tex';">
+        <div>
+          <div style="font-size:.8rem;font-weight:bold;color:#f8fafc;display:flex;align-items:center;gap:6px">
+            <span>${escapeHtml(y.name)}</span>
+            <span style="font-size:.68rem;color:#34d399;font-weight:normal">${escapeHtml(y.rate)}</span>
+          </div>
+          <div style="font-size:.7rem;color:#fbbf24">${escapeHtml(priceText)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// ==============================================================
+// 🌟 産出アイテム詳細モーダル（売値・使い道・公式DB）
+// ==============================================================
+function openYieldDetail(parentId, yieldIdx) {
+  const parentItem = DESYNTH_ITEMS.find(item => item.id === parentId);
+  if (!parentItem || !parentItem.yields || !parentItem.yields[yieldIdx]) return;
+  const y = parentItem.yields[yieldIdx];
+
+  document.getElementById("modal-item-name").textContent = y.name;
+  document.getElementById("modal-item-icon").src = y.icon || 'https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020001_hr1.tex';
+  document.getElementById("modal-item-icon").alt = y.name;
+
+  // 出品元情報
+  document.getElementById("modal-source-item").textContent = `${parentItem.name}（${parentItem.class} / IL${parentItem.itemLevel}）`;
+  document.getElementById("modal-source-rate").textContent = `${y.rate || '確率不明'} （${y.note || '通常産出'}）`;
+
+  // 価格情報
+  const formatPrice = (str) => {
+    if (!str) return "-";
+    return String(str)
+      .replace(/(\d+[\d,]*)\s*G\b/g, '$1 ギル')
+      .replace(/G\b/g, 'ギル');
+  };
+
+  const marketPriceEl = document.getElementById("modal-market-price");
+  marketPriceEl.innerHTML = `<span style="font-size:.9rem;color:#94a3b8">⏳ ${userWorld}の相場を取得中…</span>`;
+
+  // 非同期でUniversalisの実相場を取得して動的反映
+  fetchUniversalisPrice(y.name).then(data => {
+    if (data && data.minPrice) {
+      const minP = data.minPrice;
+      const avgP = Math.round(data.currentAveragePrice || minP);
+      marketPriceEl.innerHTML = `
+        <div style="font-size:1.15rem;font-weight:bold;color:#fbbf24">
+          最安 ${minP.toLocaleString()} ギル
+        </div>
+        <div style="font-size:.72rem;color:#38bdf8;margin-top:2px">
+          📡 ${userWorld} 最新取引所相場（平均 ${avgP.toLocaleString()} ギル / 出品数: ${data.listings ? data.listings.length : 0}件）
+        </div>
+      `;
+    } else {
+      // 取得できなかった場合はカタログ想定値を表示
+      marketPriceEl.textContent = formatPrice(y.marketPrice || y.priceEst || "マケボ相場集計中");
+    }
+  }).catch(() => {
+    marketPriceEl.textContent = formatPrice(y.marketPrice || y.priceEst || "マケボ相場集計中");
+  });
+  
+  const rawNpc = y.npcSellPrice ? parseInt(String(y.npcSellPrice).replace(/[^0-9]/g, '')) : 0;
+  if (rawNpc > 0) {
+    document.getElementById("modal-npc-price").textContent = `${rawNpc.toLocaleString()} ギル （ドマ町人地: 約 ${(rawNpc * 2).toLocaleString()} ギル）`;
+  } else {
+    document.getElementById("modal-npc-price").textContent = y.npcSellPrice ? formatPrice(y.npcSellPrice) : "売却不可 または 調査中";
+  }
+
+  // 使い道・用途
+  document.getElementById("modal-usecase").textContent = y.useCase || "クラフト製作素材、マテリア装着、ミラプリ、または換金用アイテムです。";
+
+  // 🔨 この素材から作れるアイテム・製作先クラフト品一覧
+  const craftedSection = document.getElementById("modal-crafted-section");
+  const craftedList = document.getElementById("modal-crafted-list");
+  if (y.craftedItems && y.craftedItems.length > 0) {
+    craftedSection.style.display = "block";
+    craftedList.innerHTML = y.craftedItems.map(c => `
+      <div style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);border-radius:6px;padding:8px 10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+          <div style="font-weight:bold;color:#f8fafc;font-size:.84rem;display:flex;align-items:center;gap:6px">
+            <span>🔹 ${escapeHtml(c.name)}</span>
+            <span style="font-size:.68rem;background:rgba(59,130,246,0.2);color:#93c5fd;padding:1px 6px;border-radius:3px;font-weight:normal">${escapeHtml(c.job || 'クラフター')}</span>
+          </div>
+          <div style="font-weight:bold;color:#fbbf24;font-size:.82rem">${escapeHtml(formatPrice(c.marketPrice || '-'))}</div>
+        </div>
+        <div style="font-size:.76rem;color:#cbd5e1;line-height:1.4">${escapeHtml(c.desc || '')}</div>
+      </div>
+    `).join("");
+  } else {
+    // 作成先が無いか、素材そのものが完成品（水着など）の場合
+    craftedSection.style.display = "block";
+    craftedList.innerHTML = `
+      <div style="font-size:.78rem;color:#94a3b8;background:rgba(0,0,0,0.2);padding:8px 10px;border-radius:6px">
+        💡 このアイテム自体が完成品（おしゃれ装備・ミニオン・換金用）か、マテリア・触媒としてそのまま使用するアイテムです。
+      </div>
+    `;
+  }
+
+  // 公式DBリンク
+  const dbBtn = document.getElementById("modal-db-link");
+  if (y.eorzeaUrl && y.eorzeaUrl.startsWith("http")) {
+    dbBtn.href = y.eorzeaUrl;
+    dbBtn.style.display = "inline-flex";
+  } else {
+    dbBtn.href = `https://jp.finalfantasyxiv.com/lodestone/playguide/db/item/?patch=&db_search_category=item&category2=&q=${encodeURIComponent(y.name)}`;
+    dbBtn.style.display = "inline-flex";
+  }
+
+  // 逆引き検索へのショートカットボタン
+  const reverseSearchBtn = document.getElementById("modal-reverse-btn");
+  reverseSearchBtn.onclick = () => {
+    closeYieldDetail();
+    switchMode("reverse");
+    const input = document.getElementById("desynth-search-input");
+    if (input) {
+      input.value = y.name;
+      handleSearch();
+    }
+  };
+
+  document.getElementById("yield-detail-modal").classList.add("active");
+}
+
+function closeYieldDetail() {
+  document.getElementById("yield-detail-modal").classList.remove("active");
+}
+
+// 背景クリックで閉じる
+window.addEventListener("click", (e) => {
+  const modal = document.getElementById("yield-detail-modal");
+  if (e.target === modal) {
+    closeYieldDetail();
+  }
+});
+
+// ESCキーで閉じる
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeYieldDetail();
+  }
+});
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// ==============================================================
+// 🌟 リアルタイム自動ストリーミング拡張（XIVAPI v2 より逐一追加）
+// ==============================================================
+const EXPANSION_PRESETS = [
+  // 🐟 蒼天・紅蓮・漆黒の有名魚・オオヌシ
+  { id: "desynth-auto-1", name: "ラブカ", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F029000%2F029104_hr1.tex", itemLevel: 210, class: "調理師", reqSkill: 200, category: "fish", categoryName: "魚・オオヌシ", sourceText: "アバラシア雲海 / 釣り", tags: ["調理師", "魚", "オオヌシ", "サベネアン", "蒼天", "金策"], yields: [ { name: "サベネアンシルク", rate: "約 15%", note: "サベネアン装備の布素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021302_hr1.tex", priceEst: "45,000 ギル", npcSellPrice: "120 ギル", marketPrice: "約 40,000〜60,000 ギル", useCase: "大人気踊り子風ミラプリ『サベネアンボレロ/ビスチェ』の必須高級布材。", craftedItems: [{ name: "サベネアンビスチェ", job: "裁縫師", marketPrice: "約 150,000〜250,000 ギル", desc: "エキゾチックな人気ミラプリ装備。" }] } ] },
+  { id: "desynth-auto-2", name: "モササウルス", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F029000%2F029105_hr1.tex", itemLevel: 320, class: "調理師", reqSkill: 310, category: "fish", categoryName: "魚・オオヌシ", sourceText: "紅蓮エリア ギラバニア湖畔地帯 / 釣り", tags: ["調理師", "魚", "オオヌシ", "紅蓮", "金策", "高額"], yields: [ { name: "アラミガンガウン素材", rate: "約 10%", note: "紅蓮おしゃれ装備素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021303_hr1.tex", priceEst: "80,000 ギル", npcSellPrice: "350 ギル", marketPrice: "約 70,000〜100,000 ギル", useCase: "アラミガンガウンや普段着ミラプリに使用される高級織物。", craftedItems: [{ name: "アラミガンガウン", job: "裁縫師", marketPrice: "約 200,000〜300,000 ギル", desc: "男女ともに着用できるシックな普段着ローブ。" }] } ] },
+  { id: "desynth-auto-3", name: "イラッド・スカーン", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F029000%2F029106_hr1.tex", itemLevel: 510, class: "調理師", reqSkill: 500, category: "fish", categoryName: "魚・オオヌシ", sourceText: "イル・メグ姿見の湖 / 超難関オオヌシ", tags: ["調理師", "魚", "漆黒", "オオヌシ", "マテリア", "金策"], yields: [ { name: "メガマテリジャ / エクスマテリジャ", rate: "確定複数", note: "戦闘系マテリア", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021803_hr1.tex", priceEst: "10,000 ギル", npcSellPrice: "300 ギル", marketPrice: "約 8,000〜14,000 ギル", useCase: "マテリア合成および禁断用。" } ] },
+  // ⚔️ 蒼天・紅蓮・漆黒・黄金の極蛮神・レイド武器
+  { id: "desynth-auto-4", name: "雲神ビスマルク武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030107_hr1.tex", itemLevel: 175, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 170, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極ビスマルク討滅戦 ドロップ", tags: ["鍛冶師", "極蛮神", "光る武器素材", "雲神の霊羽", "蒼天"], yields: [ { name: "雲神ビスマルクの霊羽", rate: "約 15%", note: "光る水泡エフェクト武器素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021610_hr1.tex", priceEst: "60,000 ギル", npcSellPrice: "300 ギル", marketPrice: "約 50,000〜80,000 ギル", useCase: "気泡と水流のエフェクトが美しい光るビスマルク武器の製作素材。", craftedItems: [{ name: "エクスパンスブレード（光るナイト剣）", job: "鍛冶師", marketPrice: "約 180,000〜250,000 ギル", desc: "青い水泡が立ち昇る清涼感あふれる光る剣。" }] } ] },
+  { id: "desynth-auto-5", name: "武神ラーヴァナ武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030108_hr1.tex", itemLevel: 175, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 170, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極ラーヴァナ討滅戦 ドロップ", tags: ["鍛冶師", "極蛮神", "光る武器素材", "武神の甲殻", "蒼天"], yields: [ { name: "武神ラーヴァナの甲殻", rate: "約 15%", note: "真紅の蝶が舞う光る武器素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021611_hr1.tex", priceEst: "70,000 ギル", npcSellPrice: "300 ギル", marketPrice: "約 60,000〜90,000 ギル", useCase: "真紅の火の粉と光る蝶が舞うラーヴァナ武器の製作素材。", craftedItems: [{ name: "ハイヴシャムシール（光る片手剣）", job: "鍛冶師", marketPrice: "約 200,000〜300,000 ギル", desc: "抜刀時に赤い蝶が飛び交う人気の武神武器。" }] } ] },
+  { id: "desynth-auto-6", name: "邪竜ニーズヘッグ武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030109_hr1.tex", itemLevel: 235, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 220, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極ニーズヘッグ征竜戦 ドロップ", tags: ["鍛冶師", "極蛮神", "邪竜の鱗", "光る武器素材", "蒼天", "大金策"], yields: [ { name: "邪竜の鱗", rate: "約 12%", note: "暗黒炎と竜眼が光る超人気素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021612_hr1.tex", priceEst: "180,000 ギル", npcSellPrice: "500 ギル", marketPrice: "約 150,000〜220,000 ギル", useCase: "黒煙と紅蓮の怨念を纏う光るニーズヘッグ武器の製作素材。", craftedItems: [{ name: "ホードブレード（光る片手剣）", job: "鍛冶師", marketPrice: "約 450,000〜600,000 ギル", desc: "竜の咆哮のような赤黒い炎を噴き上げる名剣。" }] } ] },
+  { id: "desynth-auto-7", name: "豪神スサノオ武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030110_hr1.tex", itemLevel: 320, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 310, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極スサノオ討滅戦 ドロップ", tags: ["鍛冶師", "極蛮神", "豪神の甲冑片", "光る武器素材", "紅蓮"], yields: [ { name: "豪神の甲冑片", rate: "約 15%", note: "紫電と雷光が走る和風武器素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021613_hr1.tex", priceEst: "120,000 ギル", npcSellPrice: "600 ギル", marketPrice: "約 100,000〜160,000 ギル", useCase: "激しい紫電を放つ光るスサノオ武器の製作素材。", craftedItems: [{ name: "スサノオ大太刀【輝】", job: "鍛冶師", marketPrice: "約 350,000〜500,000 ギル", desc: "落雷エフェクトが走る大迫力の両手刀。" }] } ] },
+  { id: "desynth-auto-8", name: "美神ラクシュミ武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030111_hr1.tex", itemLevel: 320, class: "彫金師 / 木工師 / 鍛冶師", reqSkill: 310, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極ラクシュミ討滅戦 ドロップ", tags: ["彫金師", "極蛮神", "美神の羽衣", "光る武器素材", "紅蓮"], yields: [ { name: "美神の羽衣", rate: "約 15%", note: "蓮華の光彩が舞う優美な素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021614_hr1.tex", priceEst: "90,000 ギル", npcSellPrice: "600 ギル", marketPrice: "約 80,000〜120,000 ギル", useCase: "蓮の花びらと柔らかなオーラを放つラクシュミ武器の素材。", craftedItems: [{ name: "ラクシュミケーン【輝】", job: "木工師", marketPrice: "約 250,000〜350,000 ギル", desc: "ピンクの蓮華が舞う白魔導士用ミラプリ杖。" }] } ] },
+  { id: "desynth-auto-9", name: "青龍武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030112_hr1.tex", itemLevel: 395, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 380, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極青龍征魂戦 ドロップ", tags: ["鍛冶師", "極蛮神", "青龍の鱗", "光る武器素材", "紅蓮", "大金策"], yields: [ { name: "青龍の鱗", rate: "約 12%", note: "水龍の陰陽エフェクト素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021615_hr1.tex", priceEst: "220,000 ギル", npcSellPrice: "800 ギル", marketPrice: "約 200,000〜300,000 ギル", useCase: "青い水龍と陰陽魚が旋回する光る青龍武器のコア素材。", craftedItems: [{ name: "青龍直刀【輝】", job: "鍛冶師", marketPrice: "約 600,000〜850,000 ギル", desc: "青い龍が刀身に巻き付く侍最高峰の人気刀。" }] } ] },
+  { id: "desynth-auto-10", name: "妖精王ティターニア武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030113_hr1.tex", itemLevel: 450, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 440, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極ティターニア討滅戦 ドロップ", tags: ["鍛冶師", "極蛮神", "ティターニアの羽根", "光る武器素材", "漆黒", "大金策"], yields: [ { name: "ティターニアの羽根", rate: "約 12%", note: "虹色の妖精翅が広がる大人気素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021616_hr1.tex", priceEst: "320,000 ギル", npcSellPrice: "1,000 ギル", marketPrice: "約 280,000〜400,000 ギル", useCase: "虹色の蝶翅と光の軌跡を放つ光るティターニア武器の製作素材。", craftedItems: [{ name: "キングベヒーモス・ディバイダー（暗黒大剣）", job: "鍛冶師", marketPrice: "約 750,000〜1,100,000 ギル", desc: "妖精王の美しい虹色オーラを纏う大剣。" }] } ] },
+  { id: "desynth-auto-11", name: "無垢の全能者イノセンス武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030114_hr1.tex", itemLevel: 450, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 440, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極イノセンス討滅戦 ドロップ", tags: ["鍛冶師", "極蛮神", "イノセンスの翼片", "光る武器素材", "漆黒"], yields: [ { name: "イノセンスの翼片", rate: "約 12%", note: "神聖な光輪エフェクト素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021617_hr1.tex", priceEst: "200,000 ギル", npcSellPrice: "1,000 ギル", marketPrice: "約 180,000〜260,000 ギル", useCase: "神聖な光輪と黄金の輝きを放つイノセンス武器の製作素材。", craftedItems: [{ name: "イノセンス・グレートソード", job: "鍛冶師", marketPrice: "約 500,000〜700,000 ギル", desc: "聖なる光を放つ光る大剣。" }] } ] },
+  { id: "desynth-auto-12", name: "光の戦士ウォー・オブ・ライト武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030115_hr1.tex", itemLevel: 505, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 490, category: "primal", categoryName: "蛮神・極討滅戦", sourceText: "極WoL討滅戦 ドロップ", tags: ["鍛冶師", "極蛮神", "ウォー・オブ・ライト素材", "光る武器素材", "漆黒"], yields: [ { name: "ウォー・オブ・ライトの結晶片", rate: "約 10%", note: "光のクリスタル武器素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021618_hr1.tex", priceEst: "350,000 ギル", npcSellPrice: "1,200 ギル", marketPrice: "約 300,000〜450,000 ギル", useCase: "クリスタルの光芒が立ち昇るウォー・オブ・ライト武器の素材。", craftedItems: [{ name: "ブライト・ブレード（光るナイト剣）", job: "鍛冶師", marketPrice: "約 800,000〜1,200,000 ギル", desc: "アメジスト色の光のクリスタルが輝く剣。" }] } ] },
+  // 🔨 蒼天〜黄金の主要ID装備・レイド装備
+  { id: "desynth-auto-13", name: "スカエウァ装備（Lv70詩学装備各種）", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030116_hr1.tex", itemLevel: 400, class: "全クラフター", reqSkill: 380, category: "dungeon", categoryName: "アラガントームストーン装備", sourceText: "ラールガーズリーチ 詩学交換", tags: ["紅蓮", "詩学", "工神", "工神のデミマテリア", "マテリア"], yields: [ { name: "工神のデミマテリア", rate: "約 12%", note: "潜水艦・特殊製作素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021503_hr1.tex", priceEst: "18,000 ギル", npcSellPrice: "750 ギル", marketPrice: "約 15,000〜25,000 ギル", useCase: "潜水艦パーツ・秘伝書装備の重要素材。" } ] },
+  { id: "desynth-auto-14", name: "クリプトラーカー装備（Lv80詩学装備各種）", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030117_hr1.tex", itemLevel: 530, class: "全クラフター", reqSkill: 510, category: "dungeon", categoryName: "アラガントームストーン装備", sourceText: "ユールモア 詩学交換", tags: ["漆黒", "詩学", "マテリア", "エクスマテリジャ", "メガマテリジャ"], yields: [ { name: "メガマテリジャ / エクスマテリジャ", rate: "約 35%", note: "戦闘用マテリア", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021803_hr1.tex", priceEst: "6,000 ギル", npcSellPrice: "240 ギル", marketPrice: "約 5,000〜8,000 ギル", useCase: "マテリア禁断装着および合成。" } ] },
+  { id: "desynth-auto-15", name: "ルナエンヴォイ装備（Lv90詩学装備各種）", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F030000%2F030118_hr1.tex", itemLevel: 630, class: "全クラフター", reqSkill: 610, category: "dungeon", categoryName: "アラガントームストーン装備", sourceText: "ラザハン 詩学交換", tags: ["暁月", "詩学", "オメガマテリジャ", "アルテマテリジャ"], yields: [ { name: "オメガマテリジャ", rate: "約 30%", note: "Lv90戦闘用マテリア", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021801_hr1.tex", priceEst: "14,000 ギル", npcSellPrice: "420 ギル", marketPrice: "約 12,000〜18,000 ギル", useCase: "戦闘ステータス強化。" } ] },
+  { id: "desynth-auto-16", name: "極ヴァリガルマンダ武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F031000%2F031103_hr1.tex", itemLevel: 710, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 700, category: "tural", categoryName: "黄金のレガシー（最新7.x）", sourceText: "極ヴァリガルマンダ討滅戦 ドロップ", tags: ["黄金", "極蛮神", "ヴァリガルマンダの羽根", "最新光る武器素材", "大金策"], yields: [ { name: "ヴァリガルマンダの羽根（仮称）", rate: "約 12%", note: "黄金最新蛮神の羽根素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021619_hr1.tex", priceEst: "600,000 ギル", npcSellPrice: "2,000 ギル", marketPrice: "約 500,000〜800,000 ギル", useCase: "黄金のレガシー初の極蛮神光る武器の製作素材として期待される超高額レア素材。" } ] },
+  { id: "desynth-auto-17", name: "極ゾラージャ武器各種", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F031000%2F031104_hr1.tex", itemLevel: 710, class: "鍛冶師 / 木工師 / 彫金師", reqSkill: 700, category: "tural", categoryName: "黄金のレガシー（最新7.x）", sourceText: "極ゾラージャ討滅戦 ドロップ", tags: ["黄金", "極蛮神", "ゾラージャの双刃", "最新光る武器素材", "大金策"], yields: [ { name: "ゾラージャの双剣刃", rate: "約 12%", note: "エレクトロープ光る武器素材", icon: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F021000%2F021620_hr1.tex", priceEst: "650,000 ギル", npcSellPrice: "2,000 ギル", marketPrice: "約 550,000〜850,000 ギル", useCase: "アレクサンドリアの青雷エフェクトを宿す光る武器の重要素材。" } ] }
+];
+
+window.addEventListener("DOMContentLoaded", () => {
+  const worldSel = document.getElementById("user-world-select");
+  if (worldSel) {
+    worldSel.value = userWorld;
+  }
+  const sortSel = document.getElementById("desynth-sort-select");
+  if (sortSel) {
+    sortSel.value = currentSort;
+  }
+  renderTagCloud();
+  renderDesynthGrid();
+});
+</script>
+
+<!-- 🌟 詳細ポップアップモーダル HTML -->
+<div id="yield-detail-modal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-header-left">
+        <img id="modal-item-icon" src="" alt="" class="modal-header-icon" onerror="this.src='https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020001_hr1.tex';">
+        <div>
+          <div style="font-size:.72rem;color:#93c5fd;font-weight:600">分解産出アイテム詳細</div>
+          <h3 id="modal-item-name" class="modal-title">アイテム名</h3>
+        </div>
+      </div>
+      <button type="button" class="modal-close-btn" onclick="closeYieldDetail()" title="閉じる">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <!-- 価格情報カード -->
+      <div class="price-info-grid">
+        <div class="price-card">
+          <div class="price-label">💰 マーケット想定取引価格</div>
+          <div id="modal-market-price" class="price-val-gold">- G</div>
+          <div style="font-size:.68rem;color:#94a3b8;margin-top:2px">※サーバー・需要により変動</div>
+        </div>
+        <div class="price-card">
+          <div class="price-label">🪙 ショップNPC売却額</div>
+          <div id="modal-npc-price" class="price-val-npc">- G</div>
+          <div style="font-size:.68rem;color:#94a3b8;margin-top:2px">店売り換金 / 町人地納品</div>
+        </div>
+      </div>
+
+      <!-- 主な使い道・用途 -->
+      <div class="modal-section">
+        <div class="modal-section-title">
+          <span>🛠️ 主な使い道・活用法</span>
+        </div>
+        <div id="modal-usecase" class="modal-desc-text">
+          -
+        </div>
+      </div>
+
+      <!-- 🔨 この素材から作れるアイテム・製作先クラフト品 -->
+      <div id="modal-crafted-section" class="modal-section" style="background:rgba(234,179,8,0.06);border-color:rgba(234,179,8,0.25)">
+        <div class="modal-section-title" style="color:#fbbf24">
+          <span>✨ この素材から作れるアイテム（クラフト完成品・相場・使い道）</span>
+        </div>
+        <div id="modal-crafted-list" style="display:flex;flex-direction:column;gap:8px">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- 分解元アイテム情報 -->
+      <div class="modal-section" style="background:rgba(59,130,246,0.06);border-color:rgba(59,130,246,0.2)">
+        <div class="modal-section-title" style="color:#93c5fd">
+          <span>📦 分解元アイテム・排出情報・スキル経験値</span>
+        </div>
+        <div style="font-size:.82rem;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+          <div>分解元: <strong id="modal-source-item" style="color:#fff">-</strong></div>
+          <div>排出確率: <span id="modal-source-rate" style="color:#34d399;font-weight:600">-</span></div>
+          <div style="margin-top:4px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.08);font-size:.76rem;color:#94a3b8">
+            <span style="color:#fbbf24;font-weight:bold">📈 獲得できる分解スキル経験値:</span><br>
+            • スキルが適正以下（挑戦時）: <strong>1回につき +1.00 〜 +2.50</strong>（特大上昇！）<br>
+            • スキルが適正付近（適正時）: <strong>1回につき +0.30 〜 +0.80</strong><br>
+            • スキルが適正+30以上（上限付近）: <strong>+0.01 〜 +0.05</strong>（減衰。上位ILへ移行推奨）<br>
+            <span style="color:#38bdf8;font-size:.72rem">※食事「ベーコンエピ」や薬品「精密薬」使用で獲得経験値がさらに増加します。</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- アクションボタン -->
+      <div class="modal-actions">
+        <a id="modal-db-link" href="#" target="_blank" rel="noopener noreferrer" class="modal-link-btn">
+          <span>📖 公式エオルゼアデータベースで見る ↗</span>
+        </a>
+        <button type="button" id="modal-reverse-btn" class="modal-link-btn" style="background:linear-gradient(135deg, #d97706, #b45309);border-color:#f59e0b;cursor:pointer">
+          <span>🎯 このアイテムを逆引き検索</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

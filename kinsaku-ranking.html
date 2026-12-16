@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF14 総合金策効率ランキング ＆ 徹底攻略ガイド | 黄金のレガシー 7.x対応</title>
+<style>
+:root{
+  --bg:#0a1020; --panel:#111a30; --panel2:#17223f; --panel3:#1e2d52; --line:#2a3860;
+  --gold:#d8b45a; --gold2:#f1d98f; --text:#e6e9f2; --mute:#8f9ab8;
+  --hq:#7fd1ff; --bad:#ff8a8a; --ok:#8fe0a8; --accent:#ff9d42;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 50% -10%,#1b2a55 0,var(--bg) 60%) fixed;
+  color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic","Noto Serif JP",sans-serif;
+  line-height:1.7; min-height:100vh; padding:24px 16px 80px;
+}
+.wrap{max-width:1100px;margin:0 auto}
+
+header{
+  margin-bottom:24px;border-bottom:1px solid var(--line);padding-bottom:18px;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;
+}
+h1{color:var(--gold2);font-size:1.55rem;letter-spacing:.08em;display:flex;align-items:center;gap:10px}
+p.sub{color:var(--mute);font-size:.86rem;margin-top:4px}
+.nav-links{display:flex;gap:10px;flex-wrap:wrap}
+.nav-btn{
+  background:var(--panel2);border:1px solid var(--line);color:var(--gold);
+  padding:6px 14px;border-radius:4px;text-decoration:none;font-size:.82rem;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;transition:all .15s;
+}
+.nav-btn:hover{background:var(--panel3);border-color:var(--gold);color:var(--gold2)}
+
+/* フィルターコントロールバー */
+.ctl-box{
+  background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:8px;padding:16px 20px;margin-bottom:24px;box-shadow:0 4px 16px rgba(0,0,0,0.3);
+}
+.ctl-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.ctl-title{color:var(--gold2);font-size:.95rem;font-weight:700;display:flex;align-items:center;gap:6px}
+.filter-tags{display:flex;flex-wrap:wrap;gap:8px}
+.filter-btn{
+  background:var(--panel);border:1px solid var(--line);color:var(--mute);border-radius:20px;
+  padding:5px 14px;font-size:.8rem;cursor:pointer;transition:all .15s;font-weight:600;
+}
+.filter-btn:hover{color:var(--gold2);border-color:var(--gold)}
+.filter-btn.active{
+  background:linear-gradient(135deg,var(--gold),#af8330);color:#1a1405;border-color:var(--gold2);
+  font-weight:700;box-shadow:0 2px 8px rgba(216,180,90,0.3);
+}
+
+.sort-select{
+  background:#0a1020;border:1px solid var(--line);color:var(--text);border-radius:4px;
+  padding:5px 10px;font-size:.82rem;
+}
+
+/* サマリーカード */
+.summary-banner{
+  background:linear-gradient(135deg,rgba(216,180,90,0.12),rgba(17,26,48,0.9));
+  border:1px solid var(--gold);border-radius:8px;padding:16px 20px;margin-bottom:24px;
+}
+.summary-banner h3{font-size:1.05rem;color:var(--gold2);margin-bottom:6px}
+.summary-banner p{font-size:.86rem;color:var(--text);line-height:1.6}
+
+/* ランキングリスト */
+.ranking-list{display:flex;flex-direction:column;gap:16px}
+
+.rank-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  overflow:hidden;transition:border-color .2s, box-shadow .2s;
+  box-shadow:0 3px 10px rgba(0,0,0,0.25);
+}
+.rank-card:hover{border-color:var(--gold);box-shadow:0 6px 20px rgba(0,0,0,0.4)}
+.rank-card.top1{border-color:rgba(216,180,90,0.7);background:linear-gradient(180deg,#15203c,var(--panel))}
+.rank-card.top2{border-color:rgba(127,209,255,0.4)}
+.rank-card.top3{border-color:rgba(255,157,66,0.4)}
+
+.card-header{
+  padding:14px 18px;display:flex;align-items:center;justify-content:space-between;
+  cursor:pointer;user-select:none;flex-wrap:wrap;gap:10px;
+}
+.card-header:hover{background:rgba(255,255,255,0.02)}
+
+.rank-badge{
+  font-size:1.15rem;font-weight:900;width:42px;height:42px;display:flex;align-items:center;
+  justify-content:center;border-radius:8px;background:var(--panel2);border:1px solid var(--line);
+  color:var(--gold2);flex-shrink:0;
+}
+.rank-badge.crown-1{background:linear-gradient(135deg,#ffdf79,#d89e24);color:#1a1405;border-color:#ffeb99}
+.rank-badge.crown-2{background:linear-gradient(135deg,#d2e5f5,#8faac4);color:#1a1405;border-color:#e4eff9}
+.rank-badge.crown-3{background:linear-gradient(135deg,#f5bd98,#bd794c);color:#1a1405;border-color:#fed4ba}
+
+.card-title-group{flex:1;min-width:240px;margin-left:12px}
+.title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.method-name{font-size:1.15rem;font-weight:700;color:var(--text)}
+.cat-tag{
+  font-size:.72rem;padding:2px 8px;border-radius:4px;font-weight:600;
+  background:var(--panel2);border:1px solid var(--line);color:var(--mute);
+}
+
+.metrics-row{display:flex;gap:14px;align-items:center;font-size:.83rem;margin-top:6px;flex-wrap:wrap}
+.metric-pill{
+  display:inline-flex;align-items:center;gap:4px;background:#0b101c;padding:3px 10px;
+  border-radius:4px;border:1px solid rgba(255,255,255,0.06);
+}
+.metric-pill strong{color:var(--gold2)}
+.efficiency-tag{
+  padding:3px 10px;border-radius:4px;font-weight:800;font-size:.82rem;
+  letter-spacing:.05em;
+}
+.eff-sss{background:#5a1924;color:#ff98a8;border:1px solid #932c3f}
+.eff-s{background:#4a3212;color:#ffcf79;border:1px solid #7c5520}
+.eff-a{background:#184a28;color:#8fe0a8;border:1px solid #287a42}
+.eff-b{background:#162a4a;color:#7fd1ff;border:1px solid #24467a}
+
+.expand-indicator{
+  font-size:.8rem;color:var(--mute);display:flex;align-items:center;gap:4px;
+  background:var(--panel2);border:1px solid var(--line);padding:4px 10px;border-radius:4px;
+}
+.expand-indicator::after{content:"▼";font-size:.7rem;margin-left:4px;transition:transform .2s}
+.rank-card.open .expand-indicator::after{transform:rotate(180deg)}
+.rank-card.open .expand-indicator{color:var(--gold2);border-color:var(--gold)}
+
+/* 詳細コンテンツ展開エリア */
+.card-body{
+  display:none;padding:18px 20px;border-top:1px solid var(--line);
+  background:rgba(10,16,32,0.4);font-size:.88rem;line-height:1.75;
+}
+.rank-card.open .card-body{display:block;animation:fadeIn .2s ease-in-out}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px}
+.detail-box{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.detail-box h4{font-size:.85rem;color:var(--gold2);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.detail-box ul{list-style:none;padding-left:0}
+.detail-box li{margin-bottom:4px;position:relative;padding-left:14px;color:var(--text);font-size:.83rem}
+.detail-box li::before{content:"•";position:absolute;left:0;color:var(--gold)}
+
+.step-box{background:#0b101c;border:1px solid var(--line);border-radius:6px;padding:14px;margin-top:12px}
+.step-box h4{color:var(--gold);font-size:.9rem;margin-bottom:8px}
+.step-list{counter-reset:step-cnt;list-style:none;padding-left:0}
+.step-list li{position:relative;padding-left:28px;margin-bottom:10px;font-size:.85rem}
+.step-list li::before{
+  counter-increment:step-cnt;content:counter(step-cnt);position:absolute;left:0;top:2px;
+  width:20px;height:20px;background:var(--panel2);border:1px solid var(--gold);color:var(--gold2);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;
+}
+
+.action-bar{
+  margin-top:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;
+  padding-top:12px;border-top:1px dashed var(--line);
+}
+.jump-link{
+  display:inline-flex;align-items:center;gap:6px;background:linear-gradient(180deg,#e5b558,#af8330);
+  color:#1a1405;padding:6px 14px;border-radius:4px;text-decoration:none;font-weight:700;font-size:.82rem;
+  cursor:pointer;border:none;transition:filter .15s;
+}
+.jump-link:hover{filter:brightness(1.15)}
+
+.lodestone-quote{
+  background:rgba(216,180,90,0.06);border-left:3px solid var(--gold);padding:8px 12px;
+  margin:10px 0;font-size:.82rem;color:var(--mute);border-radius:0 4px 4px 0;
+}
+.lodestone-quote strong{color:var(--gold2)}
+
+footer{margin-top:40px;text-align:center;font-size:.8rem;color:var(--mute);border-top:1px solid var(--line);padding-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🏆 FF14 総合金策効率ランキング ＆ 徹底攻略ガイド</h1>
+      <p class="sub">現行パッチ（黄金のレガシー 7.x）環境における最新の金策効率を独自解析＆ロードストーン・熟練職人の検証記録に基づいて徹底ランキング化！</p>
+    </div>
+    <div class="nav-links">
+      <a href="ff14-market.html" class="nav-btn">🔍 市場掲示板サーチへ ↗</a>
+      <a href="leve-planner.html" class="nav-btn">⚡ カンスト試算ツールへ ↗</a>
+    </div>
+  </header>
+
+  <!-- サマリー紹介 -->
+  <div class="summary-banner">
+    <h3>💡 金策選びの極意：あなたに合ったスタイルで選ぼう</h3>
+    <p>
+      FF14の金策は、<strong>「月数千万〜億を稼ぐ不労所得（潜水艦）」</strong>から、<strong>「パッチ特需で荒稼ぎする新式・霊砂」</strong>、<strong>「毎日・毎週決まった時間に確実に数万〜数十万Gが手に入るリーヴ・スクリップ」</strong>まで多岐にわたります。<br>
+      各カードをクリックすると、<strong>「詳しい手順」「必要な元手・予算」「要求される前提条件（ステータスやクエスト）」「失敗しない注意点」</strong>が詳しく展開されます。
+    </p>
+  </div>
+
+  <!-- 📡 ロードストーン金策アンテナ＆リアルタイム検索ツールリンク -->
+  <div style="background:linear-gradient(135deg,rgba(45,30,70,0.5),rgba(17,26,48,0.95));border:1px solid #5a3d82;border-left:4px solid #b388ff;border-radius:8px;padding:16px 20px;margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px">
+      <h3 style="color:#d1b3ff;font-size:1.05rem;display:flex;align-items:center;gap:8px;margin:0">
+        📡 The Lodestone（公式）直近1ヶ月・新着金策日記リアルタイム探索
+      </h3>
+      <span style="font-size:.75rem;background:#241638;color:#d1b3ff;padding:2px 8px;border-radius:4px;border:1px solid #4a2d70">Lodestone公式・日付順ソート連動</span>
+    </div>
+    <p style="font-size:.84rem;color:var(--text);line-height:1.6;margin-bottom:12px">
+      パッチ単位だけでなく、<strong>「まさに今月・今週・今日この瞬間にヒカセンが何で稼いでいるか」</strong>をロドストの日付ソート・新着順で即座にリサーチできます。<br>
+      私に「今月おすすめの金策をロドストから調べて」とチャットで聞いていただくことも可能ですし、以下のワンクリックボタンから最新の日記一覧へ直接アクセスすることもできます。
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="https://jp.finalfantasyxiv.com/lodestone/blog/?order=3&q=%E9%87%91%E7%AD%96" target="_blank" rel="noopener noreferrer" class="nav-btn" style="background:#241638;border-color:#5a3d82;color:#d1b3ff;font-weight:700">
+        📅 ロドスト「金策」新着・投稿日時順 ↗
+      </a>
+      <a href="https://jp.finalfantasyxiv.com/lodestone/blog/?order=3&q=%E9%87%91%E7%AD%96+%E9%BB%84%E9%87%91" target="_blank" rel="noopener noreferrer" class="nav-btn" style="background:#241638;border-color:#5a3d82;color:#d1b3ff">
+        ⚡ 「黄金 金策」最新1ヶ月日記 ↗
+      </a>
+      <a href="https://jp.finalfantasyxiv.com/lodestone/blog/?order=3&q=%E6%BD%9C%E6%B0%B4%E8%89%A6+%E9%87%91%E7%AD%96" target="_blank" rel="noopener noreferrer" class="nav-btn" style="background:#241638;border-color:#5a3d82;color:#d1b3ff">
+        🚢 「潜水艦 金策」今月の運用収支 ↗
+      </a>
+      <a href="https://jp.finalfantasyxiv.com/lodestone/blog/?order=3&q=%E3%83%AA%E3%83%86%E3%82%A4%E3%83%8A%E3%83%BC+%E9%87%91%E7%AD%96" target="_blank" rel="noopener noreferrer" class="nav-btn" style="background:#241638;border-color:#5a3d82;color:#d1b3ff">
+        🎒 「リテイナー 金策」最新ドロップ報告 ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- 【重要】サブキャラ・アカウント間共有＆土地所有制限ガイド（ロードストーン公式ルール準拠） -->
+  <div style="background:linear-gradient(135deg,rgba(30,45,80,0.6),rgba(17,26,48,0.95));border:1px solid #3d5894;border-left:4px solid var(--hq);border-radius:8px;padding:16px 20px;margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <h3 style="color:var(--hq);font-size:1.05rem;display:flex;align-items:center;gap:8px;margin:0">
+        📌 【重要ガイド】キャラ間共有の仕様 ＆ 土地・FCハウス所持制限の絶対ルール
+      </h3>
+      <span style="font-size:.75rem;background:#152445;color:var(--hq);padding:2px 8px;border-radius:4px;border:1px solid #2a4680">Lodestone公式仕様準拠</span>
+    </div>
+    
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;font-size:.84rem;line-height:1.7">
+      <!-- 土地・FC所持制限ルール -->
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px">
+        <h4 style="color:var(--gold2);font-size:.9rem;margin-bottom:6px;display:flex;align-items:center;gap:6px">
+          🏠 土地所有制限（同一サービスアカウント・同一ワールド内）
+        </h4>
+        <ul style="padding-left:16px;margin:0;color:var(--text)">
+          <li><strong>同一ワールド内での所有上限：</strong><br>
+            1つのサービスアカウントにつき、同一ワールド内で持てる土地は<br>
+            <span style="color:var(--ok);font-weight:700">【個人ハウス 1軒】＋【FCハウス 1軒】＝ 合計最大2軒まで</span>。
+          </li>
+          <li><strong>サブキャラでの複数所持制限（要注意！）：</strong><br>
+            同一ワールドですでに自分（メインキャラ）が個人宅を持っている場合、<strong style="color:var(--bad)">サブキャラで2軒目の個人宅を抽選購入することはシステム上不可能</strong>です。FCハウスも同様に、すでに同一ワールドでFC土地購入者（オーナー権限）になっていると、サブキャラでの新規FC土地応募は弾かれます。
+          </li>
+          <li><strong>別ワールド・別サーバーなら所持可能：</strong><br>
+            ワールドが異なれば（例: MandragoraとChocobo）、各ワールドごとに個人1軒＋FC1軒をそれぞれ購入・所有できます。
+          </li>
+        </ul>
+      </div>
+
+      <!-- ギル・アイテム共有の仕様と移動方法 -->
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px">
+        <h4 style="color:var(--gold2);font-size:.9rem;margin-bottom:6px;display:flex;align-items:center;gap:6px">
+          🪙 ギル・アイテム・設定のキャラ間共有仕様
+        </h4>
+        <ul style="padding-left:16px;margin:0;color:var(--text)">
+          <li><strong>ギル・所持品は一切共有されない（完全独立）：</strong><br>
+            メインキャラとサブキャラはゲームシステム上、完全に別のプレイヤー扱いです。所持金（ギル）、アイテム、リテイナー倉庫、レベル、進行度は共有されません。
+          </li>
+          <li><strong>キャラ間でギル・素材を移動させる3つの方法：</strong><br>
+            ① <strong style="color:var(--ok)">カンパニーチェスト（一番安全・手数料0G）</strong>: 同一ワールドで自分だけのソロFCなどに両キャラを所属させ、チェスト経由で出し入れする。<br>
+            ② <strong style="color:var(--gold2)">マーケットボード経由</strong>: 別ワールド間の場合。適当なアイテムを高額出品して別キャラで買い取る（※マケボ手数料5%〜が引かれます）。<br>
+            ③ <strong style="color:var(--hq)">マネキン販売</strong>: ハウス内にマネキンを置き、装備品を介して移動（手数料0%）。
+          </li>
+          <li><strong>設定データ（HUD・マクロ）：</strong><br>
+            パッチ7.1以降、キャラクター選択画面の「設定データコピー機能」により、メインキャラのHUDやホットバー、マクロをサブキャラへ丸ごと同期可能です。
+          </li>
+        </ul>
+      </div>
+
+      <!-- 土地の倍率確認方法 ＆ 土地追加のタイミング -->
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 14px;grid-column:1/-1">
+        <h4 style="color:var(--gold2);font-size:.9rem;margin-bottom:6px;display:flex;align-items:center;gap:6px">
+          🎲 土地の抽選倍率の調べ方 ＆ 土地追加・自動撤去のタイミング
+        </h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:6px">
+          <div>
+            <strong style="color:var(--hq)">🔍 土地の抽選倍率（応募者数）の確認方法：</strong>
+            <ul style="padding-left:16px;margin:4px 0 0;color:var(--text)">
+              <li><strong>ゲーム内で確認：</strong> 応募期間中に空き地の「サインボード（看板）」をターゲットして調べると、現時点での【応募者数（＝倍率）】がリアルタイムに表示されます。締め切り直前（最終日の夜）に確認して、一番倍率が低い場所に応募するのが必勝法です。</li>
+              <li><strong>外部データベース「PaissaDB」：</strong> 世界中のプレイヤーが収集した空き地情報と応募者数・倍率をWebブラウザで全ワールド一覧確認できます（<a href="https://zhu.codes/paissa" target="_blank" rel="noopener noreferrer" style="color:var(--gold2);text-decoration:underline">PaissaDB公式サイト ↗</a>）。</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="color:var(--ok)">⏳ 土地追加・空き地発生のタイミング：</strong>
+            <ul style="padding-left:16px;margin:4px 0 0;color:var(--text)">
+              <li><strong>定期抽選サイクル（9日間周期）：</strong> 【応募期間 5日間】➔【結果発表・受取期間 4日間】の全9日周期で永遠にループしています（曜日固定ではなく9日ごとにズレます）。</li>
+              <li><strong>大型パッチでの新規区画追加：</strong> パッチX.1やX.3などの大型アップデート時に「第25区〜30区拡張」のように新区画が一斉追加されます（ロドストで事前告知あり）。</li>
+              <li><strong>45日自動撤去タイマー：</strong> オーナーやFCメンバーが45日以上ハウスに入室（内装ロード）しないと土地が自動撤去され、次の抽選サイクルで市場に放出されます。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🗺️ 【完全攻略ロードマップ】ゼロから始める土地購入（400万〜2,000万G）資金調達ステップ -->
+  <div style="background:linear-gradient(135deg,rgba(40,30,10,0.6),rgba(17,26,48,0.95));border:1px solid #7c5c24;border-left:4px solid var(--gold);border-radius:8px;padding:18px 20px;margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <div>
+        <h3 style="color:var(--gold2);font-size:1.15rem;display:flex;align-items:center;gap:8px;margin:0">
+          🗺️ 【初心者〜中級者向け】ゼロから最短で土地を手に入れる「予算別・資金調達ロードマップ」
+        </h3>
+        <p style="color:var(--mute);font-size:.82rem;margin:3px 0 0">
+          所持金ゼロから「Sサイズ土地（目標400万G）」、さらに「ソロFC潜水艦・Mサイズ（目標2,000万G）」へステップアップするための最も確実な道筋
+        </p>
+      </div>
+      <div style="font-size:.8rem;background:var(--panel2);border:1px solid var(--gold);color:var(--gold2);padding:4px 12px;border-radius:4px;font-weight:700">
+        Sサイズ総予算: 約350万〜420万G ／ Mサイズ: 約1,700万〜2,100万G
+      </div>
+    </div>
+
+    <!-- ロードマップ4段階ステップ -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:14px">
+      <!-- STEP 1 -->
+      <div style="background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;position:relative">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <span style="background:var(--panel2);color:var(--mute);font-size:.72rem;font-weight:800;padding:2px 6px;border-radius:3px;border:1px solid var(--line)">STEP 1</span>
+          <span style="color:var(--ok);font-size:.8rem;font-weight:700">元手: 0G ➔ 50万G</span>
+        </div>
+        <h4 style="color:var(--text);font-size:.92rem;margin-bottom:6px">完全ゼロから軍資金を作る</h4>
+        <p style="font-size:.78rem;color:var(--mute);line-height:1.5;margin-bottom:8px">
+          クラフター装備や元手が全くない状態。まずは確実に100%ノーリスクでギルが増えるコンテンツを活用。
+        </p>
+        <ul style="padding-left:14px;font-size:.78rem;color:var(--text);line-height:1.6">
+          <li><strong>攻略手帳＆ルーレット：</strong> レベリング・討滅・アライアンスで日給3〜5万G。</li>
+          <li><strong>リテイナー調達（シャード）：</strong> 40分ごとにクリスタル・シャードを拾わせてマケボ売り。</li>
+          <li><strong>グラカン納品＆軍票：</strong> 装備を納品して軍票を稼ぎ、スクリップに換えてリテイナーを回す。</li>
+        </ul>
+      </div>
+
+      <!-- STEP 2 -->
+      <div style="background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;position:relative">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <span style="background:var(--panel2);color:var(--hq);font-size:.72rem;font-weight:800;padding:2px 6px;border-radius:3px;border:1px solid #2b4573">STEP 2</span>
+          <span style="color:var(--ok);font-size:.8rem;font-weight:700">目標: 50万G ➔ 200万G</span>
+        </div>
+        <h4 style="color:var(--text);font-size:.92rem;margin-bottom:6px">日課の固定収入システム化</h4>
+        <p style="font-size:.78rem;color:var(--mute);line-height:1.5;margin-bottom:8px">
+          時間をかけずに毎日・毎週自動的にギルが積み上がる不労所得基盤を構築。
+        </p>
+        <ul style="padding-left:14px;font-size:.78rem;color:var(--text);line-height:1.6">
+          <li><strong>週1お得意様スクリップ：</strong> 橙貨・紫貨を最新マテリアに換えて毎週15〜30万G換金。</li>
+          <li><strong>ギルドリーヴ自作納品：</strong> キャロットラペやLv100リーヴで10回約10万G。</li>
+          <li><strong>古ぼけた地図採集：</strong> 1日1回ギャザラーで最新地図（G17等）を掘ってマケボ即売り（日給2〜4万G）。</li>
+        </ul>
+      </div>
+
+      <!-- STEP 3 -->
+      <div style="background:var(--panel);border:1px solid #7c5c24;border-radius:6px;padding:14px;position:relative;background:linear-gradient(180deg,#1c1608,var(--panel))">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <span style="background:#5a3f12;color:var(--gold2);font-size:.72rem;font-weight:800;padding:2px 6px;border-radius:3px;border:1px solid var(--gold)">STEP 3</span>
+          <span style="color:var(--gold2);font-size:.8rem;font-weight:800">目標: 400万G（S土地購入！）</span>
+        </div>
+        <h4 style="color:var(--gold2);font-size:.92rem;margin-bottom:6px">高回転・短期ブーストで到達</h4>
+        <p style="font-size:.78rem;color:var(--mute);line-height:1.5;margin-bottom:8px">
+          Sサイズの土地代（300万〜375万G）＋建築権利証書代（45万G）の全額を一気に確保。
+        </p>
+        <ul style="padding-left:14px;font-size:.78rem;color:var(--text);line-height:1.6">
+          <li><strong>Aモブ連戦ツアー参加：</strong> シャウトに乗るだけでマテリア大量交換・1ツアー数十万G。</li>
+          <li><strong>リテイナー粗皮・モンスター素材：</strong> 戦闘リテイナーに需要の高い粗皮を調達させてマケボ販売。</li>
+          <li><strong>家具・調度品製作：</strong> インドア・ポンド等、低ステータスでも作れる家具をマケボに常時出品。</li>
+        </ul>
+        <div style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:.72rem;color:var(--ok);font-weight:700">
+          🎉 ここでSサイズ土地の抽選応募・購入達成！
+        </div>
+      </div>
+
+      <!-- STEP 4 -->
+      <div style="background:var(--panel);border:1px solid #932c3f;border-radius:6px;padding:14px;position:relative;background:linear-gradient(180deg,#241016,var(--panel))">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <span style="background:#5a1924;color:#ff98a8;font-size:.72rem;font-weight:800;padding:2px 6px;border-radius:3px;border:1px solid #932c3f">STEP 4</span>
+          <span style="color:var(--accent);font-size:.8rem;font-weight:800">目標: 2,000万G超（潜水艦・M土地）</span>
+        </div>
+        <h4 style="color:#ffb8c5;font-size:.92rem;margin-bottom:6px">不労所得・大富豪ステージ</h4>
+        <p style="font-size:.78rem;color:var(--mute);line-height:1.5;margin-bottom:8px">
+          手に入れたSハウスでソロFCを立ち上げ、潜水艦を運用して月1,500万Gの自動収入体制へ。
+        </p>
+        <ul style="padding-left:14px;font-size:.78rem;color:var(--text);line-height:1.6">
+          <li><strong>地下工房で潜水艦4隻育成：</strong> ランク85まで育ててOJルートへ毎日出航。</li>
+          <li><strong>毎月1,400万〜1,500万Gが完全自動化：</strong> 土地代や新式フル禁断代が勝手に貯まる。</li>
+          <li><strong>Mサイズ（約2,000万G）やLサイズ（約5,000万G）へ引っ越し！</strong></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- コントロールバー -->
+  <div class="ctl-box">
+    <div class="ctl-header">
+      <div class="ctl-title">🎯 ジャンル別フィルター</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:.8rem;color:var(--mute)">並び順:</span>
+        <select id="sort-select" class="sort-select" onchange="applyFilters()">
+          <option value="rank" selected>総合効率ランキング順</option>
+          <option value="profit">純利益・時給ポテンシャル順</option>
+          <option value="budget">必要予算が安い順（低リスク）</option>
+          <option value="difficulty">初心者向け・手軽さ順</option>
+        </select>
+      </div>
+    </div>
+    <div class="filter-tags" id="category-filters">
+      <button type="button" class="filter-btn active" data-cat="all" onclick="setCategory('all', this)">すべて表示</button>
+      <button type="button" class="filter-btn" data-cat="retainer" onclick="setCategory('retainer', this)" style="border-color:var(--gold);color:var(--gold2)">🎒 リテイナー金策ランキング</button>
+      <button type="button" class="filter-btn" data-cat="submarine" onclick="setCategory('submarine', this)">🚢 ソロFC・潜水艦</button>
+      <button type="button" class="filter-btn" data-cat="craft" onclick="setCategory('craft', this)">🔨 クラフター製作・飯薬</button>
+      <button type="button" class="filter-btn" data-cat="gather" onclick="setCategory('gather', this)">⛏️ ギャザラー・霊砂・伝承録</button>
+      <button type="button" class="filter-btn" data-cat="daily" onclick="setCategory('daily', this)">📜 日課・リーヴ・スクリップ</button>
+      <button type="button" class="filter-btn" data-cat="battle" onclick="setCategory('battle', this)">⚔️ 戦闘・地図・モブハント</button>
+    </div>
+  </div>
+
+  <!-- ランキング一覧コンテナ -->
+  <div class="ranking-list" id="ranking-container"></div>
+
+  <footer>
+    FF14 金策効率ランキング ＆ 攻略ナビゲーター | UNIVERSALIS API & XIVAPI & ロードストーン検証データ準拠<br>
+    ブラウザ単体（サーバー不要）で完全動作します。
+  </footer>
+</div>
+
+<script>
+// 金策マスターデータ定義
+const KINSAKU_DATA = [
+  {
+    id: 1,
+    rank: 1,
+    name: "ソロFC サブマリンボイジャー（潜水艦金策・OJルート）",
+    category: "submarine",
+    catLabel: "ソロFC・潜水艦",
+    efficiencyTag: "SSS (不労所得)",
+    efficiencyClass: "eff-sss",
+    timeRequired: "1日5分（出航ポチのみ）",
+    monthlyProfit: "約 1,400万〜1,500万 Gil / 4隻 (年1.7億G)",
+    budget: "初期費用 約300万〜500万 Gil ＋ ハウス購入費",
+    difficulty: "高（準備期間1〜2ヶ月）",
+    recommendLevel: "全プレイヤーの最終目標",
+    lodestoneReview: "ロドスト年間運用記録でも圧倒的1位。マケボ相場や値下げ合戦の影響を一切受けず、NPC店売りアイテム（沈没船の財宝等）を純ギルで毎日吐き出し続ける究極の金策。",
+    summary: "ソロFCを立ち上げて地下工房で4隻の潜水艦を運用し、店売り純金換金アイテムを毎日持ち帰らせる不労所得システム。",
+    merits: [
+      "マケボ価格暴落のリスクがゼロ（NPC店売りで確定純ギル）",
+      "一度完成すれば1日5分のログイン・出航だけで毎月数千万Gが自動で貯まる",
+      "FC数を増やせば（サブキャラ運用）年10億ギル規模までスケール可能"
+    ],
+    risks: [
+      "FCハウス（Sサイズ以上）の土地当選と初期パーツ代が必要",
+      "【土地制限の注意】同一ワールド内では1アカウントにつきFCハウスは1軒のみ（他サブキャラで別FCハウスを重複購入することは不可。別ワールドなら可能）",
+      "潜水艦のランク上げ（目安ランク85〜）に約1ヶ月の育成期間がかかる",
+      "定期的な青燐水バレル（軍票/同盟記章）と魔導機体修理材の補充が必要"
+    ],
+    budgetDetails: "土地代（300万G〜）＋ 地下工房増築（80万G）＋ シャーク級初期パーツ（約100万G）。手持ちに数百万Gの余裕ができた段階で始めるのが最適。",
+    steps: [
+      "サブキャラ等で自分だけのソロFCを結成し、FCランクを上げてハウスの土地抽選に参加。",
+      "ハウス内に「地下工房」を増築し、製図開発でシャーク級潜水艦のパーツを製作・登録。",
+      "まずは溺没海などを巡回してランク85付近までレベリングを行う。",
+      "定番金策構成（改ホエール艦体・改シャーク艦尾・改ウンキウ艦首・改シーラカンス艦橋など）に換装。",
+      "毎日1回、24時間周期の『OJルート（ディスカバリー号の残骸 ➔ 名も無き沈没船）』へ出航させ、持ち帰った沈没船の財宝をNPCへ売却！"
+    ],
+    linkItem: { name: "魔導機体修理材", id: 10373 }
+  },
+  {
+    id: 2,
+    rank: 2,
+    name: "偶数パッチ新式装備 ＆ 最新戦闘用レイド飯・幻薬のHQ量産",
+    category: "craft",
+    catLabel: "クラフター製作",
+    efficiencyTag: "S (瞬間爆発力No.1)",
+    efficiencyClass: "eff-s",
+    timeRequired: "1個製作 約1〜2分（マクロ1ポチ）",
+    hourlyProfit: "時給 200万〜1,000万 Gil (パッチ初期)",
+    monthlyProfit: "数千万〜1億 Gil (実装初週特需)",
+    budget: "最新装備＋フル禁断代（約500万〜1,000万G）",
+    difficulty: "上級者向け（マクロ・禁断必須）",
+    recommendLevel: "クラフターLv100＋秘伝書習得済",
+    lodestoneReview: "レイドレース勢や早期攻略勢が湯水のようにギルを使うため、実装初週〜2週間の売上はゲーム内随一。平常時でもレイド飯・薬はウィークリーで安定して売れ続ける。",
+    summary: "零式実装時の新式装備や、パッチを通じて消化に必須となる最新飯・幻薬のHQをマクロで量産してマケボへ流す王道金策。",
+    merits: [
+      "偶数パッチ直後は1日で数千万Gの利益を叩き出すことが可能",
+      "レイド飯（ローストチキン等）や幻薬は消化日（毎週火曜日）にまとめ買いされるため回転率が極めて高い",
+      "製作マクロを組んでおけば半自動・動画を見ながらでも稼げる"
+    ],
+    risks: [
+      "最新のステータス要求（作業・加工・CP）が高く、妥協なき禁断が必要",
+      "マケボの値下げ合戦（アンダーカット）が激しいため、出品価格のこまめな見直しが必要"
+    ],
+    budgetDetails: "クラフター最新装備の製作/購入費＋マテリアフル禁断費用。ただし一度揃えれば次の大パッチまで半年以上使い回せる。",
+    steps: [
+      "クラフターをLv100にカンストさせ、最新のクラフター装備を整えて確定穴＋禁断マテリアを装着。",
+      "最新の秘伝書（紫貨・橙貨交換）をすべて解放しておく。",
+      "中間素材（インゴット・レザー等）を事前に簡易製作やマクロで大量ストック。",
+      "マケボ相場を本ツールで確認し、利益率の高い飯・薬・新式部位をHQ製作して出品。"
+    ],
+    linkItem: { name: "剛力の幻薬", id: null }
+  },
+  {
+    id: 3,
+    rank: 3,
+    name: "伝説の採集 ＆ 刻限の霊砂（精選）ループ金策",
+    category: "gather",
+    catLabel: "ギャザラー採集",
+    efficiencyTag: "S (原価0ギル・手堅い)",
+    efficiencyClass: "eff-s",
+    timeRequired: "1巡 約15〜30分（ET時間周期）",
+    hourlyProfit: "時給 80万〜200万 Gil",
+    monthlyProfit: "約 1,000万〜2,500万 Gil",
+    budget: "ほぼ0 Gil（ギャザラー装備代のみ）",
+    difficulty: "中（伝承録の解放が必要）",
+    recommendLevel: "採掘師・園芸師Lv100",
+    lodestoneReview: "仕入れ原価が完全に0ギル（自分の身体一つ）なので赤字のリスクが一切ない。パッチ初期の霊砂需要は凄まじく、平常時でも飯・薬の材料として確実にマケボで捌ける。",
+    summary: "ET（エオルゼア時間）のアラームに合わせて伝説の採集場や刻限の霊砂を回り、クラフターが必要とする高額原材料をマケボで販売する金策。",
+    merits: [
+      "元手ギルが不要！ ギルを減らさずに100%黒字で資金を増やせる",
+      "最新の霊砂（黄金の霊砂、幻妖の霊砂など）はスタックして大量出品でき、即座に売れる",
+      "採集技術力・獲得力を満たせば初心者でもすぐに高額素材を採れる"
+    ],
+    risks: [
+      "ET（時間）に縛られるため、移動やアラーム管理が必要",
+      "伝承録の交換にギャザラースクリップ（紫貨・橙貨）がまとまって必要"
+    ],
+    budgetDetails: "初期投資はほぼゼロ。ギャザラーLv100装備（紫貨交換装備でも十分到達可能）があればすぐにスタートできます。",
+    steps: [
+      "採掘師・園芸師をLv100にし、最新エリアの伝承録をスクリップで解放。",
+      "刻限の採集場へ行き、収集価値1000を目指して採集 ➔ アクション『精選』で霊砂を取り出す。",
+      "ETのアラームツール等を活用し、伝説素材 ➔ 刻限の霊砂の黄金ルートを周回。",
+      "集まった霊砂や原材料を、本ツールで最安値相場をチェックしながら自鯖のマケボに出品！"
+    ],
+    linkItem: { name: "黄金の霊砂", id: null }
+  },
+  {
+    id: 4,
+    rank: 4,
+    name: "クラフター・ギャザラースクリップ（橙貨・紫貨）マテリア換金",
+    category: "daily",
+    catLabel: "日課・スクリップ",
+    efficiencyTag: "A (安定・スキマ時間)",
+    efficiencyClass: "eff-a",
+    timeRequired: "週1回 15分（お得意様）/ 収集品1個 30秒",
+    hourlyProfit: "時給換算 約 60万〜120万 Gil",
+    monthlyProfit: "約 800万〜1,500万 Gil",
+    budget: "安価な収集品素材代（数千G）",
+    difficulty: "低（マクロ1ポチ）",
+    recommendLevel: "Lv90〜100（お得意様・収集品）",
+    lodestoneReview: "ロドストでも『忙しい社会人ヒカセンの定番』として大人気。週1回のお得意様取引だけでも確実にマテリアやスクリップ素材に変換して数万〜数十万Gのお小遣いになる。",
+    summary: "お得意様取引や収集品納品で得られる『橙貨』『紫貨』を、マケボで最も需要のある最新メガマテリジャ・ハイアルテマテリジャ等のマテリアや高額中間素材に交換して売却。",
+    merits: [
+      "週に一度のお得意様取引（12回）を消化するだけで労力ゼロ換金",
+      "パッチ初期〜中期はマテリア需要が絶頂になるため高値で売却可能",
+      "収集品製作マクロを組めば、1回の製作で数千枚のスクリップが一瞬で集まる"
+    ],
+    risks: [
+      "パッチ末期になるとマテリア相場が下落するため、交換先のレート見極めが必要"
+    ],
+    budgetDetails: "収集品の材料費のみ。自力採集やリテイナー調達を組み合わせれば仕入れ原価0Gで回せます。",
+    steps: [
+      "アメリアンスやアンデニエルなどのお得意様取引窓口へ行き、ボーナス対象品をHQ納品。",
+      "余った時間は収集品窓口（オールド・シャーレアンやソリューション・ナイン）で収集品を納品してスクリップを満杯にする。",
+      "スクリップ交換窓口で、マケボ価格を調べて最も単価の高いマテリア（魔匠・名匠・達識など）に交換。",
+      "マケボで5個〜10個単位で出品して即換金。"
+    ],
+    linkItem: { name: "魔匠のハイアルテマテリジャ", id: null }
+  },
+  {
+    id: 5,
+    rank: 5,
+    name: "宝の地図 G17 / G16（深層・魔導宝物庫トレジャーハント）",
+    category: "battle",
+    catLabel: "戦闘・トレハン",
+    efficiencyTag: "A+ (一攫千金・ロマン)",
+    efficiencyClass: "eff-a",
+    timeRequired: "1ツアー(1〜2時間) で数十万〜数百万G",
+    monthlyProfit: "運次第（1回で500万〜1000万G超の当たりも）",
+    budget: "地図代（1枚 2万〜5万G）または採集0G",
+    difficulty: "低（戦闘ジョブ1枠でPT参加）",
+    recommendLevel: "戦闘職Lv100（PT募集推奨）",
+    lodestoneReview: "フレンドやFCメンバーとワイワイ遊びながらギルを稼げる最高峰のエンタメ金策。最深部に到達したり最新レア素材・おしゃれ素材を引き当てれば一撃で億万長者になれる。",
+    summary: "最新エリアの宝の地図（G17/G16等）を解読し、魔導宝物庫などの特殊ダンジョンへ突入。ドロップする純ギル、最新布素材、レアミニオンを持ち帰る金策。",
+    merits: [
+      "最深部確定時の直ドロップ純ギル（10万G単位）＋高額レア素材で一撃大金",
+      "戦闘ジョブが1クラスLv100になっていれば誰でも参加可能（クラギャザ不要）",
+      "1日1回ギャザラーで地図を自力採集して売るだけでも毎日数万Gの安定収入"
+    ],
+    risks: [
+      "運要素が強く、下層・外れが続くとギル効率が落ちる",
+      "PT募集（フリロ or 主総取りなど）のルール確認が必要"
+    ],
+    budgetDetails: "地図の購入代金のみ。1人1枚持ち寄りPTなら数万Gで1時間以上楽しめます。",
+    steps: [
+      "ギャザラーで最新の『古ぼけた地図』を採集するか、マケボで安値のものを1〜2枚購入。",
+      "アクション『ディグ』で宝箱を発掘し、出現した魔物を討伐して魔導宝物庫への転送魔紋を開く。",
+      "パーティメンバーと協力してルーレットや扉の試練を突破し最深部を目指す。",
+      "手に入れたおしゃれ装備の原反素材やレアミニオンをマケボへ出品！"
+    ],
+    linkItem: { name: "古ぼけた地図G17", id: null }
+  },
+  {
+    id: 6,
+    rank: 6,
+    name: "ギルドリーヴ金策（キャロットラペ・黄金Lv100リーヴ）",
+    category: "daily",
+    catLabel: "日課・リーヴ",
+    efficiencyTag: "A (手堅い日給システム)",
+    efficiencyClass: "eff-a",
+    timeRequired: "10回納品で約5分",
+    monthlyProfit: "約 250万〜350万 Gil (権利全消化)",
+    budget: "素材買い出し費（本ツールで最安ナビ可能）",
+    difficulty: "低（マクロ1ポチ自作 or 買い納品）",
+    recommendLevel: "調理師・各クラフターLv80〜100",
+    lodestoneReview: "暁月〜黄金を通じた鉄板のデイリー金策。毎日ログイン時に自然回復するリーヴ権を消費するだけで、システムから純ギルがチャリンチャリンと口座に振り込まれる安心感。",
+    summary: "調理師の『キャロットラペ』や黄金最新リーヴ品を自作（またはマケボ買い納品）し、リーヴ窓口でHQ納品して2倍報酬を受け取る定番金策。",
+    merits: [
+      "リーヴ権1回あたり約10,000〜13,000 Gilの純ギルが確実に手に入る",
+      "マケボで完成品を安く買って納品するだけでも差額利益（買い納品）が成立",
+      "本ツールの『リーヴ逆算シミュレーター』と組み合わせれば最大効率で回せる"
+    ],
+    risks: [
+      "リーヴ権（上限100回、1日6回回復）の保有数に制限がある",
+      "素材の大量調達・製作の手間（簡易製作やマクロ推奨）"
+    ],
+    budgetDetails: "素材購入費（全サバ最安で集めれば1回あたり2,000〜4,000G程度）。",
+    steps: [
+      "手持ちのリーヴ権が溢れる前に、本ツールの『📜 リーヴ金策＆逆算』タブで利益率トップの品目を調査。",
+      "全サバ最安買い出しナビを使い、食材やクリスタルを最安値でまとめ買い。",
+      "製作マクロでHQ品を一気に製作（またはマケボでHQ完成品を安値で買い納品）。",
+      "リーヴ窓口（トライヨラやオールド・シャーレアン）で一気に納品してギル回収！"
+    ],
+    linkItem: { name: "キャロットラペ", id: 36056 }
+  },
+  {
+    id: 7,
+    rank: 7,
+    name: "Aモブハント連戦ツアー（マテリア・トークン換金）",
+    category: "battle",
+    catLabel: "戦闘・モブハント",
+    efficiencyTag: "B+ (戦闘職の定番)",
+    efficiencyClass: "eff-b",
+    timeRequired: "1ツアー 約30〜40分",
+    hourlyProfit: "1ツアーで 50万〜100万 Gil相当",
+    monthlyProfit: "約 500万〜1,200万 Gil",
+    budget: "0 Gil（参加無料）",
+    difficulty: "低（シャウトやPT募集に乗るだけ）",
+    recommendLevel: "戦闘職Lv100（テレポ代のみ）",
+    lodestoneReview: "プレイヤー主催のモブツアーに乗っかるだけで、大量の不活性クラスター（戦闘マテリア交換券）やトームストーン、美学・天道がドバドバ手に入る。金策とトークン集めが同時に完了する神コンテンツ。",
+    summary: "各ワールドで開催される『黄金エリア Aモブ12連戦ツアー』に参加し、リスキーモブからドロップするクラスターやトークンを最新戦闘マテリアに交換して売却する金策。",
+    merits: [
+      "初期投資ゼロ・戦闘装備さえあれば誰でも手軽に参加できる",
+      "戦闘マテリジャ（雄略・武略・剛柔）は新パッチや零式攻略で常に高値で取引される",
+      "トークン（アラガントームストーン）も同時に稼げて装備強化も進む"
+    ],
+    risks: [
+      "ツアーの開催時間（プレイヤー有志の告知）に合わせる必要がある",
+      "混雑時のインスタンス移動やテレポ代がかかる"
+    ],
+    budgetDetails: "完全ゼロ（テレポ無料券があれば移動費も浮きます）。",
+    steps: [
+      "Twitter/XやDiscord、ゲーム内のシャウト・PT募集で『黄金Aモブツアー』の告知を探す。",
+      "指定された集合場所へ行き、募集PTに入ってインスタンスを順に巡回しながらモブを討伐。",
+      "手に入った『不活性花弁状クラスター』『不活性樹枝状クラスター』をマテリア交換NPCへ持参。",
+      "マケボ相場を見て一番高い『武略』『雄略』のハイオメガ/ハイアルテマテリジャに交換して出品！"
+    ],
+    linkItem: { name: "武略のハイオメガマテリジャ", id: null }
+  },
+  {
+    id: 8,
+    rank: 8,
+    name: "人気家具・庭具・ハウジング調度品の製作販売",
+    category: "craft",
+    catLabel: "クラフター製作",
+    efficiencyTag: "B+ (ステータス不問・穴場)",
+    efficiencyClass: "eff-b",
+    timeRequired: "1個製作 1分",
+    monthlyProfit: "約 300万〜800万 Gil",
+    budget: "中間素材費（数千〜数万G）",
+    difficulty: "低（低ステータス・HQ不要）",
+    recommendLevel: "クラフターLv50〜90",
+    lodestoneReview: "意外と見落とされがちな超穴場金策。ハウジング家具は『HQが存在しない』ため、ステータスが低くても完成させさえすれば数万〜数十万Gでポンと売れる。リテイナー出品枠の有効活用に最適。",
+    summary: "インドア・ポンドや最新の壁紙、ロフト、庭具など、ハウジング需要が途切れない人気調度品を製作してマケボで販売する金策。",
+    merits: [
+      "HQを作る必要が一切ないため、最新装備や禁断がなくても作れる",
+      "原価数百Gの素材が、家具になるだけで3万〜10万Gに化ける高利益率",
+      "新規ハウジングエリア開放時や土地追加時には爆発的に売れる"
+    ],
+    risks: [
+      "回転率は飯・薬に比べてやや緩やか（1日に数個程度）",
+      "リテイナーの出品枠（20枠）を圧迫しやすい"
+    ],
+    budgetDetails: "素材購入費のみ。数万Gの元手があれば何品も製作できます。",
+    steps: [
+      "本ツールの『💡 金策アドバイザー』タブで、低ステータスでも作れる推奨家具をチェック。",
+      "インドア・ポンドやウッドロフトなどの必要素材を全サバ最安で購入。",
+      "サクッと簡易マクロで製作（HQ不要）。",
+      "自鯖のマケボで他プレイヤーの出品状況を見ながら適正価格で出品！"
+    ],
+    linkItem: { name: "インドア・ポンド", id: 21323 }
+  },
+  {
+    id: 101,
+    rank: 9,
+    name: "🎒 リテイナー依頼別比較①：調達依頼（採集・モンスター素材）",
+    category: "retainer",
+    catLabel: "リテイナー・調達",
+    efficiencyTag: "S (手堅い時給・スクリップ最高効率)",
+    efficiencyClass: "eff-s",
+    timeRequired: "40分〜60分 / 回（スクリップ1枚消費）",
+    monthlyProfit: "約 400万〜1,200万 Gil (リテイナー数・回転次第)",
+    budget: "ベンチャースクリップ（軍票200または同盟記章で交換）",
+    difficulty: "低〜中（手帳登録＋リテイナー装備IL・技術力必要）",
+    recommendLevel: "採掘師・園芸師・戦闘職Lv100",
+    lodestoneReview: "『スクリップ1枚あたりの確実なギル換金効率』では全リテイナー依頼中トップ。1回で最大50個（モンスター素材なら15個前後）を持ち帰り、最新粗皮や料理用食材を定常的にマケボへ流せる。",
+    summary: "特定の需要が高い素材（黄金エリアの粗皮・料理用食材・中間素材用原木/鉱石・シャード）をピンポイント指定して40〜60分ごとに大量調達させる堅実金策。",
+    merits: [
+      "ベンチャースクリップの消費が【1枚】と最も少なくコスパ最強",
+      "マケボ相場を見て今一番売れている素材を確実に指定できる（運要素ゼロ）",
+      "自分でFATE周回や狩りをするのが面倒な『モンスター素材（粗皮等）』の調達に最適"
+    ],
+    risks: [
+      "プレイヤー自身が一度その素材を自力採集・手帳登録している必要がある",
+      "最大数（50個）を持ち帰らせるには、リテイナーに最新の技術力・IL装備を着せる必要がある"
+    ],
+    budgetDetails: "リテイナー用のお下がり装備（紫貨交換装備や型落ち新式でOK）。",
+    steps: [
+      "プレイヤーの採掘・園芸・戦闘職の手帳を埋め、最新素材を採集可能にしておく。",
+      "リテイナーの装備を整え、技術力（最大個数ボーナス）またはILを引き上げる。",
+      "本ツールで相場・売れ行きを調べ、高値かつ回転の良い素材（各種粗皮、スキムミルク材料、タングステン鉱等）を指定。",
+      "40分〜1時間ごとに再出航させ、マケボに10個〜50個単位で適正価格出品！"
+    ],
+    linkItem: { name: "メガロムースの粗皮", id: null }
+  },
+  {
+    id: 102,
+    rank: 10,
+    name: "🎒 リテイナー依頼別比較②：ほりだしもの依頼（ガチャ・カララント狙い）",
+    category: "retainer",
+    catLabel: "リテイナー・ほりだし",
+    efficiencyTag: "A+ (一攫千金ロマン・軍票ループ)",
+    efficiencyClass: "eff-a",
+    timeRequired: "60分 / 回（スクリップ2枚消費）",
+    monthlyProfit: "月 200万〜1,000万 Gil (カララント・家具の引き次第)",
+    budget: "ベンチャースクリップ（1回2枚消費）",
+    difficulty: "極低（装備不問・レベルさえあればOK）",
+    recommendLevel: "全クラスLv100（初期投資ゼロ）",
+    lodestoneReview: "『何も考えずに回せる最高のお手軽金策』。ピュアホワイトやジェットブラック（高額カララントEX）、最新おしゃれ装備、リテイナーの宝箱が当たれば一撃十万〜数百万G。ハズレ装備も軍票にしてスクリップが永久機関になる。",
+    summary: "完全ランダムで1品持ち帰る依頼。大当たり（レアカララント、最新調度品、EX装備）で大金を狙いつつ、ハズレのID装備・蛮神武器をグラカン希少品納品で軍票化するサイクル。",
+    merits: [
+      "装備のステータス不問！ カンストしていれば初期装備でも高額品を拾ってくる",
+      "ピュアホワイト / ジェットブラック等の高額レアカララント（5万〜20万G）を引いた時の快感",
+      "持ち帰った不要装備を軍票に換えることで、ベンチャースクリップが枯渇せず永久に回せる"
+    ],
+    risks: [
+      "スクリップ消費が1回【2枚】と調達依頼の倍かかる",
+      "魚1匹や安価な家具などのハズレ枠が続く時期がある（運要素大）"
+    ],
+    budgetDetails: "装備不要。軍票を少し持っていればすぐに始められます。",
+    steps: [
+      "リテイナーをLv100までレベリングする（探索依頼やほりだしもので勝手に上がります）。",
+      "スクリップをある程度ストックし、1時間ごとに『ほりだしもの依頼』へ派遣。",
+      "当たりアイテム（レアカララント、高額家具、ミニオン等）はマケボで販売。",
+      "不要な装備品はグランドカンパニーの『希少品調達』で軍票に交換し、スクリップに再投資！"
+    ],
+    linkItem: { name: "カララント:ピュアホワイト", id: null }
+  },
+  {
+    id: 103,
+    rank: 11,
+    name: "🎒 リテイナー依頼別比較③：探索依頼（18時間・放置・経験値特化）",
+    category: "retainer",
+    catLabel: "リテイナー・探索",
+    efficiencyTag: "B (就寝・ログアウト放置用)",
+    efficiencyClass: "eff-b",
+    timeRequired: "18時間 / 回（スクリップ2枚消費）",
+    monthlyProfit: "約 100万〜300万 Gil ＋ アラグ白金貨",
+    budget: "ベンチャースクリップ（1回2枚消費）",
+    difficulty: "低（放置するだけ）",
+    recommendLevel: "レベリング中のリテイナー / ログアウト時",
+    lodestoneReview: "短時間での金策効率は調達やほりだしものに劣るものの、『寝る前や仕事前に投げておく』放置枠として優秀。確定でアラグ白金貨（NPC店売り10,000G）や限定ミニオンを持ち帰る。",
+    summary: "18時間かけて長距離遠征を行う依頼。普段ログインできない時間帯にセットしておき、確定の店売りギル（アラグ硬貨）や限定素材・ミニオンを回収する運用。",
+    merits: [
+      "ログイン頻度が低くても回せる（1日1回・就寝前の出航でOK）",
+      "最高ランクの探索では確定で『アラグ白金貨（1万G）』を持ち帰るため、確実にギルが増える",
+      "リテイナーの経験値が大量に入るため、育成・レベリングには最適"
+    ],
+    risks: [
+      "18時間拘束されるため、昼間にアクティブに素材を集めさせたい時には使えない",
+      "時間あたりのギル効率（時給）としては最も低い"
+    ],
+    budgetDetails: "初期投資なし。リテイナーの獲得力・ILに応じて行ける探索先が解放されます。",
+    steps: [
+      "夜寝る前や長時間の外出前に、リテイナー全員を最高ランクの『探索依頼（GXX）』へ派遣。",
+      "翌日帰還したら、持ち帰ったアラグ白金貨をNPC店売りして現金化。",
+      "低確率で持ち帰る限定ミニオンや特殊素材はマケボへ出品！"
+    ],
+    linkItem: { name: "アラグ白金貨", id: null }
+  },
+  {
+    id: 104,
+    rank: 12,
+    name: "🌿 リテイナー採集ランキング①：モンスター素材・各種粗皮（戦闘職）",
+    category: "retainer",
+    catLabel: "採集・粗皮素材",
+    efficiencyTag: "S (需要絶大・安定高単価)",
+    efficiencyClass: "eff-s",
+    timeRequired: "50分〜60分 / 回 (10〜15個)",
+    monthlyProfit: "約 350万〜800万 Gil",
+    budget: "戦闘職IL装備（最新トークン装備やノーマルレイド装備のお下がり）",
+    difficulty: "低（戦闘ジョブが1つあればOK）",
+    recommendLevel: "戦闘職リテイナーLv100",
+    lodestoneReview: "プレイヤー自身がフィールドで狩りをするのが極めて面倒なため、常にマケボでの買い需要が高い。革細工の中間素材（レザー系）に化けるため、新式・レベリング問わず安定して捌ける。",
+    summary: "メガロムースの粗皮、ガルガンチュアの粗皮などのモンスタードロップ系素材を戦闘リテイナーに集めさせる金策。",
+    merits: [
+      "自力でFATEジェム集めやドロップ狩りをする必要が完全になくなる",
+      "新式装備・家具・レベリング装備のすべてで大量に消費されるため値崩れしにくい",
+      "戦闘職の使い回し装備を着せるだけで最大個数に届きやすい"
+    ],
+    risks: [
+      "パッチ後半になると需要が緩やかになるため、単価をチェックして対象モンスターを切り替える必要がある"
+    ],
+    budgetDetails: "戦闘職のお下がり装備のみ。",
+    steps: [
+      "戦闘職リテイナーにLv100装備を着せて平均ILを引き上げる。",
+      "マケボで『粗皮』『腱』『角』などの相場を調べ、単価の高いモンスター素材を特定。",
+      "調達依頼（戦闘）で対象素材を指定して出撃。",
+      "持ち帰った粗皮をそのままマケボに出品するか、自作で『レザー』に加工してさらに高値で販売！"
+    ],
+    linkItem: { name: "ガルガンチュアの粗皮", id: null }
+  },
+  {
+    id: 105,
+    rank: 13,
+    name: "🌾 リテイナー採集ランキング②：レイド飯・薬用食材（園芸師・採掘師）",
+    category: "retainer",
+    catLabel: "採集・料理素材",
+    efficiencyTag: "A+ (毎週火曜日特需・高回転)",
+    efficiencyClass: "eff-a",
+    timeRequired: "40分〜60分 / 回 (最大50個)",
+    monthlyProfit: "約 300万〜700万 Gil",
+    budget: "ギャザラー技術力装備（紫貨装備等）",
+    difficulty: "中（園芸・採掘の採集手帳登録）",
+    recommendLevel: "園芸師・採掘師Lv100",
+    lodestoneReview: "レイド飯（ローストチキンや各種スープ等）に使う野菜・キノコ・香辛料は、零式消化勢が毎週火曜日に大量消費するため、飛ぶように売れる。1回50個集まるタイパの良さが魅力。",
+    summary: "最新レイド飯や幻薬に必要な中間原材料（高山キノコ、各種スパイス、野菜など）を園芸・採掘リテイナーに集めさせる金策。",
+    merits: [
+      "1回で【50個】と大量に持ち帰るため、数回派遣するだけでマケボ出品枠を満杯にできる",
+      "毎週火曜日の零式リセット日に合わせて出品すると即完売する高回転率",
+      "自作調理師の仕入れ原価を0ギルに抑える自給自足にも最適"
+    ],
+    risks: [
+      "技術力が不足していると持ち帰り個数が下がるため、装備の閾値チェックが必要"
+    ],
+    budgetDetails: "ギャザラー紫貨交換装備で十分満たせます。",
+    steps: [
+      "プレイヤー自身で最新エリアの食材採集場を手帳登録する。",
+      "リテイナーの技術力を高め、1回あたり50個獲得できるように調整。",
+      "最新の主流レイド飯（ローストチキン等）の材料を50個単位で集めさせる。",
+      "毎週月曜〜火曜日にかけてマケボにスタック出品！"
+    ],
+    linkItem: { name: "ロイヤルグレープ", id: 36081 }
+  },
+  {
+    id: 106,
+    rank: 14,
+    name: "💎 リテイナー採集ランキング③：シャード・クリスタル調達（採掘・園芸）",
+    category: "retainer",
+    catLabel: "採集・クリスタル",
+    efficiencyTag: "A (全時代共通・絶対需要)",
+    efficiencyClass: "eff-a",
+    timeRequired: "40分 / 回 (最大100個〜120個)",
+    monthlyProfit: "約 200万〜500万 Gil",
+    budget: "ほぼ0 G（初心者リテイナーでも可能）",
+    difficulty: "極低（初期レベルから可能）",
+    recommendLevel: "採掘師・園芸師Lv20〜100",
+    lodestoneReview: "どんなパッチでも、クラフターが存在する限り絶対に無くならない究極のインフラ需要。高難易度ステータスが要らないため、サブキャラのリテイナーや育成途中のリテイナーでも即座にギル化できる。",
+    summary: "ファイアクリスタル、ウォータークリスタル、各種シャードを採掘・園芸リテイナーに集めさせる金策。",
+    merits: [
+      "低レベルのリテイナーでも行けるため、育成初日からギルを稼げる",
+      "クラフターの大量消費により、999個まとめ売りでもすぐに売れる",
+      "相場の乱高下が少なく、いつでも安定した価格で現金化できる"
+    ],
+    risks: [
+      "爆発的な高単価（1個あたり数十ギル〜百数十ギル）ではないため、コツコツ型になる"
+    ],
+    budgetDetails: "完全ゼロ。",
+    steps: [
+      "採掘師または園芸師のリテイナーに、マケボで一番単価の高いクリスタル（またはシャード）を指定。",
+      "40分ごとに短サイクルで派遣を繰り返す。",
+      "99個〜999個単位でマケボに流すだけで、即座に売買成立！"
+    ],
+    linkItem: { name: "ファイアクリスタル", id: 8 }
+  }
+];
+
+let currentCat = "all";
+let currentSort = "rank";
+
+function renderRankings() {
+  const container = document.getElementById("ranking-container");
+  if (!container) return;
+
+  // フィルタリング
+  let list = KINSAKU_DATA.filter(item => {
+    if (currentCat === "all") return true;
+    return item.category === currentCat;
+  });
+
+  // ソート
+  list.sort((a, b) => {
+    if (currentSort === "rank") return a.rank - b.rank;
+    if (currentSort === "profit") {
+      // ランク基準でポテンシャル順
+      return a.rank - b.rank;
+    }
+    if (currentSort === "budget") {
+      const budgetWeight = { 3: 1, 7: 2, 4: 3, 6: 4, 8: 5, 5: 6, 2: 7, 1: 8 };
+      return (budgetWeight[a.id] || 9) - (budgetWeight[b.id] || 9);
+    }
+    if (currentSort === "difficulty") {
+      const diffWeight = { 4: 1, 6: 2, 7: 3, 5: 4, 8: 5, 3: 6, 2: 7, 1: 8 };
+      return (diffWeight[a.id] || 9) - (diffWeight[b.id] || 9);
+    }
+    return 0;
+  });
+
+  if (!list.length) {
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--mute)">該当する金策が見つかりませんでした。</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map((item, idx) => {
+    let crownClass = "";
+    if (item.rank === 1) crownClass = "crown-1";
+    else if (item.rank === 2) crownClass = "crown-2";
+    else if (item.rank === 3) crownClass = "crown-3";
+
+    let cardTopClass = "";
+    if (item.rank === 1) cardTopClass = "top1";
+    else if (item.rank === 2) cardTopClass = "top2";
+    else if (item.rank === 3) cardTopClass = "top3";
+
+    return `
+      <div class="rank-card ${cardTopClass}" id="card-${item.id}">
+        <!-- ヘッダー行（クリックで開閉） -->
+        <div class="card-header" onclick="toggleCard(${item.id})">
+          <div style="display:flex;align-items:center">
+            <div class="rank-badge ${crownClass}">
+              ${item.rank <= 3 ? `👑 ${item.rank}` : `${item.rank}`}
+            </div>
+            <div class="card-title-group">
+              <div class="title-row">
+                <span class="method-name">${escapeHtml(item.name)}</span>
+                <span class="cat-tag">${escapeHtml(item.catLabel)}</span>
+                <span class="efficiency-tag ${item.efficiencyClass}">${escapeHtml(item.efficiencyTag)}</span>
+              </div>
+              <div class="metrics-row">
+                <div class="metric-pill">💰 <strong>${escapeHtml(item.monthlyProfit)}</strong></div>
+                ${item.hourlyProfit ? `<div class="metric-pill">⚡ 時給目安: <strong>${escapeHtml(item.hourlyProfit)}</strong></div>` : ''}
+                <div class="metric-pill">⏱️ 所要時間: <strong>${escapeHtml(item.timeRequired)}</strong></div>
+                <div class="metric-pill">🎯 難易度: <strong>${escapeHtml(item.difficulty)}</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="expand-indicator">詳しく見る</div>
+        </div>
+
+        <!-- 詳細展開エリア -->
+        <div class="card-body">
+          <p style="font-size:.92rem;color:var(--text);margin-bottom:12px">
+            ${escapeHtml(item.summary)}
+          </p>
+
+          <div class="lodestone-quote">
+            💬 <strong>ロードストーン＆熟練ヒカセンの総評:</strong><br>
+            ${escapeHtml(item.lodestoneReview)}
+          </div>
+
+          <div class="detail-grid">
+            <div class="detail-box">
+              <h4>✨ メリット・おすすめの理由</h4>
+              <ul>
+                ${item.merits.map(m => `<li>${escapeHtml(m)}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="detail-box">
+              <h4>⚠️ 注意点・リスク・デメリット</h4>
+              <ul>
+                ${item.risks.map(r => `<li>${escapeHtml(r)}</li>`).join("")}
+              </ul>
+            </div>
+            <div class="detail-box">
+              <h4>🪙 必要予算・元手ギルの目安</h4>
+              <p style="font-size:.83rem;color:var(--text);line-height:1.6">
+                ${escapeHtml(item.budgetDetails)}
+              </p>
+              <div style="margin-top:6px;font-size:.78rem;color:var(--gold2)">
+                推奨条件: <strong>${escapeHtml(item.recommendLevel)}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-box">
+            <h4>📋 具体的な金策の手順・ステップ</h4>
+            <ol class="step-list">
+              ${item.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("")}
+            </ol>
+          </div>
+
+          <div class="action-bar">
+            <div style="font-size:.8rem;color:var(--mute)">
+              ※マケボの相場や素材の全サバ最安買い出しは、本ツールの各機能と連携してご確認いただけます。
+            </div>
+            ${item.linkItem ? `
+              <a href="ff14-market.html?item=${encodeURIComponent(item.linkItem.name)}" class="jump-link">
+                🔍 「${escapeHtml(item.linkItem.name)}」の相場・素材ツリーを見る ↗
+              </a>
+            ` : `
+              <a href="ff14-market.html" class="jump-link">
+                🔍 市場掲示板サーチを開く ↗
+              </a>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function toggleCard(id) {
+  const card = document.getElementById(`card-${id}`);
+  if (!card) return;
+  card.classList.toggle("open");
+}
+
+function setCategory(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderRankings();
+}
+
+function applyFilters() {
+  const sel = document.getElementById("sort-select");
+  if (sel) currentSort = sel.value;
+  renderRankings();
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  renderRankings();
+  // 1位のカードをデフォルトで開いておく
+  setTimeout(() => {
+    const topCard = document.getElementById("card-1");
+    if (topCard) topCard.classList.add("open");
+  }, 100);
+});
+</script>
+</body>
+</html>

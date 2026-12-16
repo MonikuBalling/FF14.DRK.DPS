@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF14 PC日本語入力用ユーザー辞書ジェネレーター（IME / Google日本語入力 / ATOK）</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; padding:20px;
+}
+.container{max-width:1100px;margin:0 auto}
+.card{background:var(--bg-surface);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:20px}
+.header-title{font-size:1.4rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.header-desc{color:var(--text-mute);font-size:.88rem;margin-bottom:16px}
+.badge{font-size:.75rem;padding:2px 8px;border-radius:4px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3)}
+
+.grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.82rem;color:var(--text-mute);margin-bottom:6px;font-weight:600}
+.form-control{
+  width:100%;background:var(--bg-base);border:1px solid var(--line);color:var(--text-main);
+  padding:8px 12px;border-radius:6px;font-size:.88rem;outline:none;transition:border-color .15s;
+}
+.form-control:focus{border-color:var(--line-focus)}
+
+.btn-primary{
+  background:var(--accent);color:#fff;border:none;padding:10px 20px;border-radius:6px;
+  font-weight:700;font-size:.9rem;cursor:pointer;display:inline-flex;align-items:center;gap:8px;
+  transition:all .15s;box-shadow:0 2px 10px var(--accent-glow);
+}
+.btn-primary:hover{background:var(--accent-hover);transform:translateY(-1px)}
+.btn-secondary{
+  background:var(--bg-elevated);color:var(--text-main);border:1px solid var(--line);
+  padding:8px 16px;border-radius:6px;font-weight:600;font-size:.84rem;cursor:pointer;
+  transition:all .15s;display:inline-flex;align-items:center;gap:6px;
+}
+.btn-secondary:hover{border-color:var(--text-mute);background:rgba(255,255,255,0.05)}
+
+.checkbox-group{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.checkbox-label{
+  display:inline-flex;align-items:center;gap:6px;font-size:.85rem;color:var(--text-main);
+  background:var(--bg-elevated);border:1px solid var(--line);padding:6px 12px;border-radius:6px;cursor:pointer;
+  user-select:none;transition:all .15s;
+}
+.checkbox-label:hover{border-color:var(--accent)}
+.checkbox-label input{accent-color:var(--accent);cursor:pointer}
+
+.stats-bar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:16px 0;
+}
+.stats-num{color:var(--gold);font-weight:700;font-size:1.1rem}
+
+.preview-box{
+  width:100%;height:320px;background:#0d1117;border:1px solid var(--line);border-radius:6px;
+  color:#38bdf8;font-family:Consolas,Monaco,monospace;font-size:.82rem;padding:12px;
+  resize:vertical;outline:none;white-space:pre;overflow:auto;line-height:1.5;
+}
+
+.step-guide{background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.25);border-radius:8px;padding:16px;margin-top:20px}
+.step-guide h4{color:#60a5fa;font-size:.95rem;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.step-guide ol{padding-left:20px;font-size:.85rem;color:var(--text-mute)}
+.step-guide li{margin-bottom:6px}
+.step-guide strong{color:var(--text-main)}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <div class="header-title">
+      <span>📖 FF14 PC日本語入力用ユーザー辞書ジェネレーター</span>
+      <span class="badge">パッチ7.x対応 / 全自動生成</span>
+    </div>
+    <div class="header-desc">
+      Windowsの「Microsoft IME」や「Google日本語入力」「ATOK」にインポートできる辞書ファイル（テキスト）を一発生成・ダウンロードします。<br>
+      チャットで打ちにくい「地名・レイドボス・アクション・ダンジョン名・エモート英名・ワールド名」が一瞬でサクサク変換できるようになります。
+    </div>
+
+    <!-- 辞書対象カテゴリ選択 -->
+    <div class="form-group">
+      <label>1. 辞書に含めるカテゴリを選択（欲しいものだけ選べます）</label>
+      <div class="checkbox-group">
+        <label class="checkbox-label"><input type="checkbox" id="cat-emote" checked> 💬 エモート英名変換（例: おじぎ → /bow）</label>
+        <label class="checkbox-label"><input type="checkbox" id="cat-world" checked> 🌐 ワールド名＆DC名（例: まんどら → Mandragora）</label>
+        <label class="checkbox-label"><input type="checkbox" id="cat-action" checked> ⚡ 主要ジョブアクション（例: ぎょくげつ → 暁月）</label>
+        <label class="checkbox-label"><input type="checkbox" id="cat-boss" checked> 🐉 蛮神・レイドボス名（例: ばはむーと → バハムート）</label>
+        <label class="checkbox-label"><input type="checkbox" id="cat-place" checked> 🗺️ エオルゼア主要地名（例: るむもー → ユールモア）</label>
+        <label class="checkbox-label"><input type="checkbox" id="cat-item" checked> 💎 最新レア収集品（例: ぺたるだ → ペタルダ）</label>
+        <label class="checkbox-label"><input type="checkbox" id="cat-term" checked> 🛡️ チャット略語・戦闘用語（例: ぽんぽん → 薬割りました）</label>
+      </div>
+    </div>
+
+    <!-- 出力形式と文字コード -->
+    <div class="grid-3">
+      <div class="form-group">
+        <label for="sel-target-ime">2. ご使用の日本語入力システム（IME）</label>
+        <select id="sel-target-ime" class="form-control" onchange="generateDictionary()">
+          <option value="ms_ime">Microsoft IME（Windows標準 / タブ区切り）</option>
+          <option value="google_ime">Google 日本語入力（名詞・固有名詞）</option>
+          <option value="atok">ATOK（JustSystems / 専用フォーマット）</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="sel-patch">3. 対象パッチ・追加データ</label>
+        <select id="sel-patch" class="form-control" onchange="generateDictionary()">
+          <option value="7.x">最新パッチ 7.x（黄金のレガシー含む全データ）</option>
+          <option value="6.x">パッチ 6.x（暁月のフィナーレ）まで</option>
+          <option value="all">旧生誕〜黄金 全年代コンプリート</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>4. 辞書テキストの生成と保存</label>
+        <div style="display:flex;gap:8px;margin-top:2px">
+          <button type="button" class="btn-primary" onclick="downloadDictFile()">
+            💾 辞書ファイルをダウンロード (.txt)
+          </button>
+          <button type="button" class="btn-secondary" onclick="copyDictToClipboard()">
+            📋 クリップボードにコピー
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 統計サマリー -->
+    <div class="stats-bar">
+      <div>
+        <span>生成された登録単語数: <span class="stats-num" id="stat-count">0</span> 件</span>
+        <span style="margin-left:14px;color:var(--text-mute);font-size:.8rem" id="stat-format-info">形式: Microsoft IME (UTF-16LE / タブ区切り)</span>
+      </div>
+      <button type="button" class="btn-secondary" onclick="generateDictionary()" style="padding:4px 10px;font-size:.78rem">
+        🔄 データを再構築
+      </button>
+    </div>
+
+    <!-- プレビュー -->
+    <div class="form-group">
+      <label>プレビュー（生成された辞書テキストの内容）</label>
+      <textarea id="dict-preview" class="preview-box" readonly></textarea>
+    </div>
+
+    <!-- 導入手順ガイド -->
+    <div class="step-guide">
+      <h4>💡 パソコン（Windows）への辞書登録手順（超かんたん3ステップ）</h4>
+      <ol>
+        <li>上の <strong>[💾 辞書ファイルをダウンロード]</strong> ボタンを押して、ファイル（<code>ff14_ime_dict.txt</code>）を保存します。</li>
+        <li>タスクバー右下の「あ」または「A」のアイコンを右クリック ＞ <strong>[ユーザー辞書ツール]</strong> を開きます。</li>
+        <li>メニューの <strong>[ツール] ＞ [テキスト ファイルからの登録]</strong> をクリックし、ダウンロードしたテキストファイルを選択するだけで完了です！</li>
+      </ol>
+      <div style="font-size:.78rem;color:var(--text-dim);margin-top:8px">
+        ※ Google日本語入力の場合は「プロパティ」＞「辞書」＞「管理」＞「新規辞書にインポート」から読み込めます。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// FF14の厳選単語データベース（パッチ7.x最新含む）
+const DICT_DATABASE = {
+  // 1. エモート英名・チャットコマンド変換
+  emote: [
+    { reading: "おじぎ", word: "/bow", pos: "名詞" },
+    { reading: "おじぎする", word: "/bow", pos: "名詞" },
+    { reading: "はくしゅ", word: "/clap", pos: "名詞" },
+    { reading: "はくしゅする", word: "/clap", pos: "名詞" },
+    { reading: "おうえん", word: "/cheer", pos: "名詞" },
+    { reading: "てをふる", word: "/wave", pos: "名詞" },
+    { reading: "さようなら", word: "/goodbye", pos: "名詞" },
+    { reading: "よろこぶ", word: "/joy", pos: "名詞" },
+    { reading: "おどる", word: "/dance", pos: "名詞" },
+    { reading: "なく", word: "/cry", pos: "名詞" },
+    { reading: "わらう", word: "/laugh", pos: "名詞" },
+    { reading: "てれる", word: "/blush", pos: "名詞" },
+    { reading: "おこる", word: "/furious", pos: "名詞" },
+    { reading: "なぐさめる", word: "/comfort", pos: "名詞" },
+    { reading: "すわる", word: "/sit", pos: "名詞" },
+    { reading: "ねる", word: "/doze", pos: "名詞" },
+    { reading: "いのる", word: "/pray", pos: "名詞" },
+    { reading: "かんぱい", word: "/toast", pos: "名詞" },
+    { reading: "たべる", word: "/eat", pos: "名詞" },
+    { reading: "のむ", word: "/drink", pos: "名詞" },
+    { reading: "ぽーず", word: "/pose", pos: "名詞" },
+    { reading: "ハイタッチ", word: "/highfive", pos: "名詞" },
+    { reading: "はいたっち", word: "/highfive", pos: "名詞" }
+  ],
+
+  // 2. 日本DC全ワールド名＆DC名
+  world: [
+    { reading: "まんどら", word: "Mandragora", pos: "固有名詞" },
+    { reading: "まんどらごら", word: "Mandragora", pos: "固有名詞" },
+    { reading: "まな", word: "Mana", pos: "固有名詞" },
+    { reading: "がいあ", word: "Gaia", pos: "固有名詞" },
+    { reading: "えれめんたる", word: "Elemental", pos: "固有名詞" },
+    { reading: "めてお", word: "Meteor", pos: "固有名詞" },
+    { reading: "あんぼ", word: "Anima", pos: "固有名詞" },
+    { reading: "あにま", word: "Anima", pos: "固有名詞" },
+    { reading: "あすも", word: "Asura", pos: "固有名詞" },
+    { reading: "あすら", word: "Asura", pos: "固有名詞" },
+    { reading: "ちょこぼ", word: "Chocobo", pos: "固有名詞" },
+    { reading: "ばハムート", word: "Bahamut", pos: "固有名詞" },
+    { reading: "ばはむーと", word: "Bahamut", pos: "固有名詞" },
+    { reading: "べりあす", word: "Belias", pos: "固有名詞" },
+    { reading: "はづき", word: "Hades", pos: "固有名詞" },
+    { reading: "はいでりん", word: "Hydaelyn", pos: "固有名詞" },
+    { reading: "いふりーと", word: "Ifrit", pos: "固有名詞" },
+    { reading: "いくしおん", word: "Ixion", pos: "固有名詞" },
+    { reading: "ましん", word: "Masamune", pos: "固有名詞" },
+    { reading: "まさむね", word: "Masamune", pos: "固有名詞" },
+    { reading: "ぱんだ", word: "Pandaemonium", pos: "固有名詞" },
+    { reading: "しんりゅう", word: "Shinryu", pos: "固有名詞" },
+    { reading: "たいたん", word: "Titan", pos: "固有名詞" },
+    { reading: "とんべり", word: "Tonberry", pos: "固有名詞" },
+    { reading: "てゅぽーん", word: "Typhon", pos: "固有名詞" },
+    { reading: "あるてま", word: "Ultima", pos: "固有名詞" },
+    { reading: "ゆにこーん", word: "Unicorn", pos: "固有名詞" },
+    { reading: "よーじんぼう", word: "Yojimbo", pos: "固有名詞" },
+    { reading: "ぜろむす", word: "Zeromus", pos: "固有名詞" },
+    { reading: "がろだ", word: "Garuda", pos: "固有名詞" },
+    { reading: "がるーだ", word: "Garuda", pos: "固有名詞" },
+    { reading: "ぐungにる", word: "Gungnir", pos: "固有名詞" },
+    { reading: "ぐんぐにる", word: "Gungnir", pos: "固有名詞" },
+    { reading: "かーばんくる", word: "Carbuncle", pos: "固有名詞" },
+    { reading: "あきさん", word: "Alexander", pos: "固有名詞" },
+    { reading: "あれきさんだー", word: "Alexander", pos: "固有名詞" },
+    { reading: "ふぇんりる", word: "Fenrir", pos: "固有名詞" },
+    { reading: "くじゃた", word: "Kujata", pos: "固有名詞" },
+    { reading: "らむう", word: "Ramuh", pos: "固有名詞" },
+    { reading: "りう゛ぁ", word: "Leviathan", pos: "固有名詞" },
+    { reading: "りゔぁいあさん", word: "Leviathan", pos: "固有名詞" },
+    { reading: "しゔぁ", word: "Shiva", pos: "固有名詞" }
+  ],
+
+  // 3. アクション名・スキル
+  action: [
+    { reading: "ぎょうげつ", word: "暁月", pos: "名詞" },
+    { reading: "すぷりんと", word: "スプリント", pos: "名詞" },
+    { reading: "ちょうはつ", word: "挑発", pos: "名詞" },
+    { reading: "しぇるつろん", word: "シェルトロン", pos: "名詞" },
+    { reading: "ほーりーしぇるつろん", word: "ホーリーシェルトロン", pos: "名詞" },
+    { reading: "らんばーと", word: "ランパート", pos: "名詞" },
+    { reading: "せんちねる", word: "センチネル", pos: "名詞" },
+    { reading: "いんヴぁる", word: "インビンシブル", pos: "名詞" },
+    { reading: "いんびん", word: "インビンシブル", pos: "名詞" },
+    { reading: "ぼーらいど", word: "ボーライド", pos: "名詞" },
+    { reading: "りびんぐでっど", word: "リビングデッド", pos: "名詞" },
+    { reading: "ほるむぎゅんど", word: "ホルムギャング", pos: "名詞" },
+    { reading: "ほるむ", word: "ホルムギャング", pos: "名詞" },
+    { reading: "けある", word: "ケアル", pos: "名詞" },
+    { reading: "けあら", word: "ケアルラ", pos: "名詞" },
+    { reading: "めでぃか", word: "メディカ", pos: "名詞" },
+    { reading: "めでぃから", word: "メディカラ", pos: "名詞" },
+    { reading: "あさいらむ", word: "アサイラム", pos: "名詞" },
+    { reading: "りじぇね", word: "リジェネ", pos: "名詞" },
+    { reading: "べねでぃくしょん", word: "ベネディクション", pos: "名詞" },
+    { reading: "べね", word: "ベネディクション", pos: "名詞" },
+    { reading: "しんそくま", word: "神速魔", pos: "名詞" },
+    { reading: "しんそく", word: "神速魔", pos: "名詞" },
+    { reading: "こくり", word: "刻理", pos: "名詞" },
+    { reading: "すいりゅうざん", word: "水流斬", pos: "名詞" },
+    { reading: "むそうさんせんち", word: "夢想三段", pos: "名詞" },
+    { reading: "ばんしょうおう", word: "万象闘気圏", pos: "名詞" },
+    { reading: "おうぎほうこう", word: "扇の舞い【急】", pos: "名詞" }
+  ],
+
+  // 4. レイドボス・蛮神・討滅戦
+  boss: [
+    { reading: "ばはむーと", word: "バハムート", pos: "固有名詞" },
+    { reading: "ぜつばは", word: "絶バハムート討滅戦", pos: "固有名詞" },
+    { reading: "ぜつあるてま", word: "絶アルテマウェポン破壊作戦", pos: "固有名詞" },
+    { reading: "ぜつあれき", word: "絶アレキサンダー討滅戦", pos: "固有名詞" },
+    { reading: "ぜつりゅうし", word: "絶竜詩戦争", pos: "固有名詞" },
+    { reading: "ぜつおめが", word: "絶オメガ検証戦", pos: "固有名詞" },
+    { reading: "ぜつもうきん", word: "絶もうひとつの未来", pos: "固有名詞" },
+    { reading: "ぱんだえもにうむ", word: "パンデモニウム", pos: "固有名詞" },
+    { reading: "あるかでぃあ", word: "至天の座アルカディア", pos: "固有名詞" },
+    { reading: "らいとへびー", word: "ライトヘビー級", pos: "固有名詞" },
+    { reading: "ばるがりあんた", word: "ヴァリガルマンダ", pos: "固有名詞" },
+    { reading: "ぞらーじゃ", word: "ゾラージャ", pos: "固有名詞" },
+    { reading: "すぴーん", word: "エターナルクイーン", pos: "固有名詞" }
+  ],
+
+  // 5. 地名・エリア
+  place: [
+    { reading: "とらいよら", word: "トライヨラ", pos: "地名" },
+    { reading: "そるしょな", word: "ソリューション・ナイン", pos: "地名" },
+    { reading: "おりごん", word: "オルコ・パチャ", pos: "地名" },
+    { reading: "こざまるか", word: "コザマル・カ", pos: "地名" },
+    { reading: "やーくしゃに", word: "ヤクテル樹海", pos: "地名" },
+    { reading: "しゃーろーに", word: "シャーローニ荒野", pos: "地名" },
+    { reading: "へりとぅあ", word: "ヘリテージファウンド", pos: "地名" },
+    { reading: "りびんぐかー", word: "リビング・メモリー", pos: "地名" },
+    { reading: "くりすたりうむ", word: "クリスタリウム", pos: "地名" },
+    { reading: "ゆーるもあ", word: "ユールモア", pos: "地名" },
+    { reading: "おーるどしゃーれあん", word: "オールド・シャーレアン", pos: "地名" },
+    { reading: "らざはん", word: "ラザハン", pos: "地名" },
+    { reading: "くがね", word: "クガネ", pos: "地名" },
+    { reading: "いしゅがるど", word: "イシュガルド", pos: "地名" },
+    { reading: "りむさ", word: "リムサ・ロミンサ", pos: "地名" },
+    { reading: "ぐるぐ", word: "ウルダハ", pos: "地名" },
+    { reading: "うるだは", word: "ウルダハ", pos: "地名" },
+    { reading: "ぐりだにあ", word: "グリダニア", pos: "地名" }
+  ],
+
+  // 6. レア収集品・人気マウント・髪型・エモート本
+  item: [
+    { reading: "ぺたるだ", word: "ペタルダ", pos: "名詞" },
+    { reading: "だえんすぃー", word: "ダエン・スィー", pos: "名詞" },
+    { reading: "ないとめあ", word: "ナイトメアホイッスル", pos: "名詞" },
+    { reading: "おめがえむ", word: "オメガM", pos: "名詞" },
+    { reading: "おめがえふ", word: "オメガF", pos: "名詞" },
+    { reading: "ふぁっときゃっと", word: "ファットキャット", pos: "名詞" },
+    { reading: "どりっぴー", word: "ドリッピー", pos: "名詞" },
+    { reading: "かぴーら", word: "カピーラ", pos: "名詞" },
+    { reading: "ごーるでんびーばー", word: "ゴールデンビーバー", pos: "名詞" },
+    { reading: "どーんばうんど", word: "ヘアカタログ:ドーンバウンド", pos: "名詞" },
+    { reading: "らむざ", word: "ヘアカタログ:ラムザ＆アルマ", pos: "名詞" },
+    { reading: "あみこみ", word: "ヘアカタログ:編込カチューシャ", pos: "名詞" },
+    { reading: "さいどぽにー", word: "ヘアカタログ:サイドポニー", pos: "名詞" },
+    { reading: "えんぎきょうほん", word: "演技教本:", pos: "名詞" },
+    { reading: "ぱんをたべる", word: "演技教本:パンを食べる", pos: "名詞" },
+    { reading: "りんごをたべる", word: "演技教本:リンゴを食べる", pos: "名詞" },
+    { reading: "おにぎりをたべる", word: "演技教本:おにぎりを食べる", pos: "名詞" }
+  ],
+
+  // 7. チャット略語・戦闘用語
+  term: [
+    { reading: "おつ", word: "お疲れ様でした！", pos: "短縮よみ" },
+    { reading: "おつかれ", word: "お疲れ様でした！", pos: "短縮よみ" },
+    { reading: "よろ", word: "よろしくお願いします！", pos: "短縮よみ" },
+    { reading: "よろしく", word: "よろしくお願いします！", pos: "短縮よみ" },
+    { reading: "あり", word: "ありがとうございます！", pos: "短縮よみ" },
+    { reading: "ありです", word: "ありがとうございます！", pos: "短縮よみ" },
+    { reading: "どんまい", word: "どんまいです！次いきましょう！", pos: "短縮よみ" },
+    { reading: "わいぷ", word: "ワイプします", pos: "短縮よみ" },
+    { reading: "りせっと", word: "リセットしましょう", pos: "短縮よみ" },
+    { reading: "ぽんぽん", word: "薬割りました", pos: "短縮よみ" },
+    { reading: "ばーすと", word: "2分バースト合わせます", pos: "短縮よみ" },
+    { reading: "すたんす", word: "スタンス入れました", pos: "短縮よみ" },
+    { reading: "すたんすおふ", word: "スタンス切りました", pos: "短縮よみ" }
+  ]
+};
+
+// 辞書生成ロジック
+function generateDictionary() {
+  const targetIme = document.getElementById("sel-target-ime").value;
+  const categories = [];
+  if (document.getElementById("cat-emote").checked) categories.push("emote");
+  if (document.getElementById("cat-world").checked) categories.push("world");
+  if (document.getElementById("cat-action").checked) categories.push("action");
+  if (document.getElementById("cat-boss").checked) categories.push("boss");
+  if (document.getElementById("cat-place").checked) categories.push("place");
+  if (document.getElementById("cat-item").checked) categories.push("item");
+  if (document.getElementById("cat-term").checked) categories.push("term");
+
+  const lines = [];
+  let count = 0;
+
+  // IMEごとのヘッダーやフォーマット指定
+  if (targetIme === "atok") {
+    lines.push("!!ATOK_TANGO_TEXT_FORMAT_1");
+  }
+
+  categories.forEach(cat => {
+    const list = DICT_DATABASE[cat] || [];
+    list.forEach(entry => {
+      count++;
+      if (targetIme === "ms_ime") {
+        // Microsoft IME: 読み[TAB]単語[TAB]品詞
+        const pos = entry.pos === "短縮よみ" ? "短縮よみ" : (entry.pos === "地名" ? "地名" : (entry.pos === "固有名詞" ? "固有名詞" : "名詞"));
+        lines.push(`${entry.reading}\t${entry.word}\t${pos}`);
+      } else if (targetIme === "google_ime") {
+        // Google日本語入力: 読み[TAB]単語[TAB]品詞[TAB]コメント
+        const pos = entry.pos === "短縮よみ" ? "短縮よみ" : (entry.pos === "地名" ? "地名" : "名詞");
+        lines.push(`${entry.reading}\t${entry.word}\t${pos}\tFF14用語`);
+      } else if (targetIme === "atok") {
+        // ATOK: 読み[TAB]単語[TAB]品詞
+        const pos = entry.pos === "短縮よみ" ? "短縮よみ" : "固有一般";
+        lines.push(`${entry.reading}\t${entry.word}\t${pos}`);
+      }
+    });
+  });
+
+  const fullText = lines.join("\r\n");
+  document.getElementById("dict-preview").value = fullText;
+  document.getElementById("stat-count").textContent = count;
+
+  const infoEl = document.getElementById("stat-format-info");
+  if (targetIme === "ms_ime") {
+    infoEl.textContent = "形式: Microsoft IME (UTF-16LE / タブ区切り)";
+  } else if (targetIme === "google_ime") {
+    infoEl.textContent = "形式: Google日本語入力 (UTF-8 / タブ区切り)";
+  } else {
+    infoEl.textContent = "形式: ATOK (UTF-16LE / 専用フォーマット)";
+  }
+
+  return fullText;
+}
+
+// ファイルダウンロード
+function downloadDictFile() {
+  const text = generateDictionary();
+  const targetIme = document.getElementById("sel-target-ime").value;
+  
+  let blob;
+  let filename = `ff14_ime_dict_${targetIme}.txt`;
+
+  if (targetIme === "google_ime") {
+    // Google日本語入力はUTF-8
+    blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  } else {
+    // Microsoft IMEおよびATOKはWindows標準のUTF-16LE（BOM付き）が最も確実
+    const bom = new Uint8Array([0xFF, 0xFE]);
+    const utf16Buf = new Uint16Array(text.length);
+    for (let i = 0; i < text.length; i++) {
+      utf16Buf[i] = text.charCodeAt(i);
+    }
+    blob = new Blob([bom, utf16Buf], { type: "text/plain;charset=utf-16le" });
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// クリップボードへコピー
+function copyDictToClipboard() {
+  const text = document.getElementById("dict-preview").value;
+  navigator.clipboard.writeText(text).then(() => {
+    alert("辞書テキストをクリップボードにコピーしました！\n（ユーザー辞書ツールへの直接貼り付け等にお使いいただけます）");
+  }).catch(() => {
+    alert("コピーに失敗しました。プレビュー欄から全選択してコピーしてください。");
+  });
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  generateDictionary();
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,76 @@
+{
+  "audit_trail": [
+    {
+      "time": "2026-11-10 18:44:28",
+      "type": "SEARCH",
+      "item": "オルコクロマイトインゴット",
+      "locations": [
+        { "holder": "Ishgard retainer", "qty": 1 },
+        { "holder": "A'shtola", "qty": 57 },
+        { "holder": "Moniku", "qty": 19 }
+      ],
+      "total_qty": 77,
+      "note": "/itemsearch 所持確認"
+    },
+    {
+      "time": "2026-11-10 18:44:20",
+      "type": "SELL",
+      "item": "天眼のマテリア",
+      "qty": 47,
+      "price": 90,
+      "total_gil": 4019,
+      "market": "リムサ・ロミンサ",
+      "note": "マケボ売却完了"
+    },
+    {
+      "time": "2026-11-10 18:44:18",
+      "type": "SEARCH",
+      "item": "ウコギ材",
+      "locations": [],
+      "total_qty": 0,
+      "note": "所持なし (0個)"
+    },
+    {
+      "time": "2026-11-10 18:36:18",
+      "type": "DEPOSIT",
+      "item": "カラッカの野菜",
+      "qty": 99,
+      "locations": [
+        { "holder": "チョコボかばん", "qty": 99 }
+      ],
+      "note": "保管庫スキャン確認"
+    },
+    {
+      "time": "2026-11-10 18:36:18",
+      "type": "DEPOSIT",
+      "item": "メガロムースの粗皮",
+      "qty": 180,
+      "locations": [
+        { "holder": "リテイナー1", "qty": 180 }
+      ],
+      "note": "保管庫スキャン確認"
+    }
+  ],
+  "current_inventory_map": {
+    "オルコクロマイトインゴット": {
+      "total": 77,
+      "holders": { "Ishgard retainer": 1, "A'shtola": 57, "Moniku": 19 },
+      "last_updated": "2026-11-10 18:44:28"
+    },
+    "メガロムースの粗皮": {
+      "total": 180,
+      "holders": { "リテイナー1": 180 },
+      "last_updated": "2026-11-10 18:36:18"
+    },
+    "カラッカの野菜": {
+      "total": 99,
+      "holders": { "チョコボかばん": 99 },
+      "last_updated": "2026-11-10 18:36:18"
+    },
+    "ウコギ材": {
+      "total": 0,
+      "holders": {},
+      "last_updated": "2026-11-10 18:44:18"
+    }
+  }
+}

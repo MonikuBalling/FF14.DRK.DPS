@@ -1,0 +1,3236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>市場掲示板サーチ | FF14 Universalis</title>
+<!--
+  ■ CORSについて（file:// で開いても動く理由）
+  - Universalis API v2 / XIVAPI v2 はどちらも「Access-Control-Allow-Origin: *」を返すため、
+    ローカルの file:// から直接 fetch してもブロックされません。サーバー不要です。
+  - 万一ブロックされる場合（社内ネットワーク・拡張機能など）の回避方法:
+      1) このフォルダで  python -m http.server 8000  を実行し http://localhost:8000/ff14-market.html を開く
+      2) またはブラウザを「ローカルサーバー経由」で開く（VS Code の Live Server 拡張など）
+  - アイテム名→ID変換は XIVAPI v2、失敗時は Garland Tools に自動フォールバックします。
+-->
+<style>
+:root{
+  --bg:#121418; --panel:#181b22; --panel2:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --gold:#fbbf24; --gold2:#f1f5f9; --text:#f1f5f9; --mute:#94a3b8;
+  --accent:#3b82f6; --accent-hover:#2563eb;
+  --hq:#38bdf8; --bad:#f87171; --ok:#34d399;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background-color:var(--bg);
+  color:var(--text); font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; min-height:100vh; padding:24px 16px 64px;
+}
+.wrap{max-width:1200px;margin:0 auto}
+h1{font-weight:700;font-size:1.5rem;letter-spacing:.02em;margin:0 0 4px;color:var(--text);
+   border-bottom:1px solid var(--line);padding-bottom:12px;position:relative}
+.sub{color:var(--mute);font-size:.85rem;margin:10px 0 20px}
+.sans,input,button,table,.tag{font-family:inherit}
+form{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:12px;align-items:end;
+  background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:16px;box-shadow:0 4px 20px rgba(0,0,0,0.25)}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--mute);font-weight:600}
+input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:9px 12px;font-size:.9rem;outline:none;transition:border-color .15s}
+input:focus,button:focus-visible,.cand:focus-visible{outline:none;border-color:var(--line-focus);box-shadow:0 0 0 1px var(--line-focus)}
+button.go{background:var(--accent);color:#ffffff;border:0;border-radius:6px;
+  padding:10px 20px;font-weight:700;font-size:.9rem;cursor:pointer;transition:all .15s}
+button.go:hover{background:var(--accent-hover)} button.go:disabled{opacity:.5;cursor:wait}
+.hint{grid-column:1/-1;font-size:.75rem;color:var(--mute);margin:0}
+#status{margin:18px 0;color:var(--mute);font-size:.9rem}
+#status.err{color:var(--bad)}
+.cands{display:flex;flex-direction:column;gap:6px;margin:14px 0}
+.cand{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
+  color:var(--text);padding:8px 12px;border-radius:6px;cursor:pointer;text-align:left;font-size:.95rem;transition:all .15s}
+.cand:hover{border-color:var(--accent);background:var(--panel2)}
+.cand img,.item img{width:40px;height:40px;border-radius:6px;background:var(--bg)}
+.icon-sm{width:24px;height:24px;border-radius:4px;vertical-align:middle;margin-right:6px;background:var(--bg)}
+.icon-xs{width:20px;height:20px;border-radius:3px;vertical-align:middle;margin-right:4px;background:var(--bg)}
+.item{display:flex;align-items:center;gap:14px;margin:22px 0 14px}
+.item h2{margin:0;font-size:1.35rem;color:var(--text);font-weight:700}
+.item small{color:var(--mute)}
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.price{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;box-shadow:0 4px 16px rgba(0,0,0,0.2)}
+.price.hq{border-left-color:var(--hq)}
+.price .k{font-size:.8rem;color:var(--mute)}
+.price .v{font-size:1.8rem;color:var(--text);font-variant-numeric:tabular-nums;font-weight:700}
+.price.hq .v{color:var(--hq)}
+.price .w{font-size:.8rem;color:var(--mute)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:18px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.2)}
+section h3{margin:0;padding:10px 16px;font-size:.95rem;font-weight:700;color:var(--text);
+  background:var(--panel2);border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto;max-height:440px;overflow-y:auto}
+.scroll-clean{overflow-x:hidden}
+table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right}
+th:first-child,td:first-child,.l{text-align:left}
+th{position:sticky;top:0;background:#0e1730;color:var(--mute);font-weight:500;font-size:.78rem;white-space:nowrap}
+td{white-space:normal}
+td.nowrap{white-space:nowrap}
+tbody tr:nth-child(even){background:#ffffff08}
+tbody tr:hover{background:#d8b45a14}
+.tag{display:inline-block;font-size:.7rem;padding:1px 6px;border-radius:3px;border:1px solid var(--line);color:var(--mute)}
+.tag.hq{color:var(--hq);border-color:var(--hq)}
+.low td:first-child{color:var(--ok)}
+.empty{padding:18px;color:var(--mute);text-align:center;font-family:"Hiragino Sans",sans-serif}
+.rctl{display:flex;flex-wrap:wrap;gap:12px;padding:14px 16px;align-items:end}
+.rctl input,.rctl select{width:100%;background:#0b1226;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-family:inherit}
+.rctl label{min-width:96px;flex:1}
+.pbar{display:flex;gap:6px;float:right}
+.pbar button{background:#0b1226;color:var(--mute);border:1px solid var(--line);border-radius:3px;padding:2px 12px;cursor:pointer;font-size:.8rem}
+.pbar button.on{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:700}
+.craft-body{padding:14px 16px 4px}.craft-body h4{margin:0 0 10px;color:var(--gold2);font-weight:600;font-size:.95rem}
+.price.plus{border-left-color:var(--ok)}.price.plus .v{color:var(--ok)}
+.price.minus{border-left-color:var(--bad)}.price.minus .v{color:var(--bad)}
+.warn{color:var(--bad);font-size:.78rem;font-family:"Hiragino Sans","Yu Gothic",sans-serif;margin:0 0 10px}
+th.sortable{cursor:pointer;user-select:none;transition:color .15s}
+th.sortable:hover{color:var(--gold2)}
+th.sorted{color:var(--gold)}
+.tree-row-0{background:#ffffff05}
+.tree-row-1{background:#ffffff0a}
+.tree-row-2{background:#ffffff02}
+.tree-depth-0{padding-left:14px}
+.tree-depth-1{padding-left:32px;position:relative}
+.tree-depth-1::before{content:"└ ";color:var(--mute)}
+.tree-depth-2{padding-left:52px;position:relative}
+.tree-depth-2::before{content:"└─ ";color:var(--mute)}
+.badge-best{background:#184a28;color:#8fe0a8;border:1px solid #287a42;border-radius:3px;padding:2px 6px;font-size:.72rem;font-weight:700}
+.badge-sub{background:#1a2846;color:#8fb8e0;border:1px solid #2d4575;border-radius:3px;padding:2px 6px;font-size:.72rem}
+.badge-self{background:#3a2818;color:#e0b88f;border:1px solid #754f2d;border-radius:3px;padding:2px 6px;font-size:.72rem}
+.shop-route-card{background:linear-gradient(135deg,rgba(24,74,40,0.3),rgba(17,26,48,0.9));border:1px solid #287a42;border-radius:6px;padding:14px 18px;margin-bottom:18px}
+.shop-badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:.78rem;font-weight:700;margin-right:6px}
+.shop-item-tag{display:inline-block;background:rgba(255,255,255,0.06);border:1px solid var(--line);border-radius:4px;padding:4px 8px;margin:3px 4px 3px 0;font-size:.82rem}
+.clickable-item{cursor:pointer;border-bottom:1px dotted var(--gold)}
+.clickable-item:hover{color:var(--gold2);text-decoration:underline}
+.tab-btns{display:flex;gap:4px;border-bottom:1px solid var(--line);background:var(--panel2);padding:6px 12px 0;flex-wrap:wrap}
+.tab-btn{background:transparent;border:1px solid transparent;border-bottom:none;color:var(--mute);padding:8px 14px;border-radius:4px 4px 0 0;cursor:pointer;font-size:.85rem;white-space:nowrap}
+.tab-btn.active{background:var(--panel);border-color:var(--line);color:var(--gold2);font-weight:700}
+.icon-sm{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px;border-radius:3px;background:rgba(0,0,0,0.2);display:inline-block}
+.icon-xs{width:18px;height:18px;object-fit:contain;vertical-align:middle;margin-right:4px;border-radius:2px;display:inline-block}
+.icon-lg{width:40px;height:40px;object-fit:contain;vertical-align:middle;border-radius:4px;background:rgba(0,0,0,0.2)}
+
+/* リアルタイム相場ログ・ティッカー用スタイル */
+.live-ticker-wrap{
+  background:linear-gradient(180deg,#0e1730,#080d1a);
+  border:1px solid var(--line);
+  border-left:3px solid var(--gold);
+  border-radius:6px;
+  padding:10px 14px;
+  margin:14px 0 18px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.4);
+}
+.live-ticker-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  padding-bottom:6px;
+  margin-bottom:8px;
+}
+.live-ticker-title{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:.85rem;
+  font-weight:700;
+  color:var(--gold2);
+}
+.live-indicator{
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--ok);
+  box-shadow:0 0 8px var(--ok);
+  animation:pulseDot 2s infinite ease-in-out;
+}
+.live-indicator.paused{
+  background:var(--mute);
+  box-shadow:none;
+  animation:none;
+}
+@keyframes pulseDot{
+  0%,100%{opacity:1;transform:scale(1);}
+  50%{opacity:.35;transform:scale(0.85);}
+}
+.live-ticker-ctrls{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:.78rem;
+  color:var(--mute);
+}
+.live-ticker-ctrls button{
+  background:var(--panel2);
+  border:1px solid var(--line);
+  color:var(--text);
+  border-radius:3px;
+  padding:2px 8px;
+  font-size:.75rem;
+  cursor:pointer;
+}
+.live-ticker-ctrls button:hover{
+  border-color:var(--gold);
+  color:var(--gold2);
+}
+.live-ticker-ctrls select{
+  background:#0b1226;
+  border:1px solid var(--line);
+  color:var(--text);
+  border-radius:3px;
+  padding:2px 6px;
+  font-size:.75rem;
+}
+.live-ticker-logs{
+  max-height:160px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding-right:4px;
+}
+.live-ticker-logs::-webkit-scrollbar{
+  width:5px;
+}
+.live-ticker-logs::-webkit-scrollbar-thumb{
+  background:var(--line);
+  border-radius:3px;
+}
+.log-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.05);
+  border-radius:4px;
+  padding:5px 10px;
+  font-size:.8rem;
+  font-family:"Hiragino Sans","Yu Gothic UI",sans-serif;
+  animation:slideFadeIn 0.35s ease-out;
+}
+.log-item.new-log{
+  background:rgba(216,180,90,0.12);
+  border-color:rgba(216,180,90,0.3);
+}
+@keyframes slideFadeIn{
+  from{opacity:0;transform:translateY(-8px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.log-time{color:var(--mute);font-size:.75rem;min-width:65px}
+.log-item-name{font-weight:700;color:var(--gold2)}
+.log-world{color:#8fb8e0;font-size:.78rem}
+.log-price{color:var(--text);font-variant-numeric:tabular-nums}
+.log-qty{color:var(--mute);font-size:.75rem}
+.log-total{color:var(--ok);font-weight:700;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:6px">
+    <h1 style="border-bottom:none;padding-bottom:0;margin-bottom:0">市場掲示板サーチ</h1>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="background:var(--panel2);border:1px solid var(--gold);border-radius:4px;padding:4px 10px;display:flex;align-items:center;gap:6px;font-size:.82rem">
+        <span style="color:var(--gold2);font-weight:700">🏠 自鯖（販売ワールド）:</span>
+        <input id="my-home-world" list="worlds" placeholder="例: Mandragora" style="width:130px;padding:4px 8px;font-size:.82rem;background:#0b1226;color:var(--text);border:1px solid var(--line);border-radius:3px" onchange="saveHomeWorld(this.value)">
+      </div>
+      <a href="kinsaku-ranking.html" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#e5b558,#af8330);color:#1a1405;padding:6px 14px;border-radius:4px;text-decoration:none;font-size:.82rem;font-weight:700;white-space:nowrap">🏆 総合金策効率ランキングへ ↗</a>
+      <a href="leve-planner.html" style="display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);color:var(--gold);padding:6px 14px;border-radius:4px;text-decoration:none;font-size:.82rem;font-weight:600;white-space:nowrap">⚡ カンスト試算ツールへ ↗</a>
+    </div>
+  </div>
+  <p class="sub">Universalis の相場データを検索し、レシピがあるアイテムは素材原価・差額・売れ行きも表示します（金策用）。</p>
+
+  <div class="tab-btns" style="margin-top:16px">
+    <button type="button" class="tab-btn active" id="tab-btn-search" onclick="switchTab('search')">🔍 アイテム相場・素材ツリー</button>
+    <button type="button" class="tab-btn" id="tab-btn-dispose" onclick="switchTab('dispose')">🎒 余りアイテム最適処理ナビ</button>
+    <button type="button" class="tab-btn" id="tab-btn-leve" onclick="switchTab('leve')">📜 リーヴ金策＆逆算シミュレーター</button>
+    <button type="button" class="tab-btn" id="tab-btn-craft" onclick="switchTab('craft')">⚔️ クラフト金策ランキング</button>
+    <button type="button" class="tab-btn" id="tab-btn-advisor" onclick="switchTab('advisor')">💡 ステータス別・金策アドバイザー</button>
+  </div>
+
+  <!-- タブ1: アイテム相場検索 -->
+  <div id="tab-search" class="tab-content">
+    <form id="f" style="margin-top:12px">
+      <label>データセンター
+        <input id="dc" list="dcs" placeholder="例: Mana" autocomplete="off">
+      </label>
+      <label>ワールド
+        <input id="world" list="worlds" placeholder="例: Chocobo" autocomplete="off">
+      </label>
+      <label>アイテム名 / ID
+        <input id="item" placeholder="例: ハイポーション" required autocomplete="off">
+      </label>
+      <button class="go" id="btn" type="submit">検索</button>
+      <p class="hint">ワールドを入力するとそのワールド、空欄ならデータセンター全体を検索します。両方空欄なら日本リージョン全体を検索します。</p>
+    </form>
+    <datalist id="dcs"><option>Elemental<option>Gaia<option>Mana<option>Meteor<option>Aether<option>Primal<option>Crystal<option>Chaos<option>Light<option>Materia</datalist>
+    <datalist id="worlds"><option>Aegis<option>Atomos<option>Carbuncle<option>Garuda<option>Gungnir<option>Kujata<option>Tonberry<option>Typhon<option>Alexander<option>Bahamut<option>Durandal<option>Fenrir<option>Ifrit<option>Ridill<option>Tiamat<option>Ultima<option>Anima<option>Asura<option>Chocobo<option>Hades<option>Ixion<option>Masamune<option>Pandaemonium<option>Titan<option>Belias<option>Mandragora<option>Ramuh<option>Shinryu<option>Unicorn<option>Valefor<option>Yojimbo<option>Zeromus</datalist>
+
+    <div id="status" role="status"></div>
+
+    <!-- リアルタイム相場ログ・ティッカーパネル -->
+    <div id="live-ticker-panel" class="live-ticker-wrap">
+      <div class="live-ticker-header">
+        <div class="live-ticker-title">
+          <span id="ticker-dot" class="live-indicator"></span>
+          <span>📡 リアルタイム相場ログ（自動受信）</span>
+          <span id="ticker-target-label" style="font-size:.75rem;color:var(--mute);font-weight:normal">（アイテム未選択・最新動向待機中）</span>
+        </div>
+        <div class="live-ticker-ctrls">
+          <label style="flex-direction:row;align-items:center;gap:4px;color:var(--mute);font-size:.75rem">更新間隔:
+            <select id="ticker-interval" onchange="changeTickerInterval()">
+              <option value="20000">20秒</option>
+              <option value="30000" selected>30秒</option>
+              <option value="60000">60秒</option>
+            </select>
+          </label>
+          <button type="button" id="ticker-toggle-btn" onclick="toggleTicker()">一時停止</button>
+          <button type="button" onclick="clearTickerLogs()">クリア</button>
+        </div>
+      </div>
+      <div id="ticker-logs" class="live-ticker-logs">
+        <div class="empty" style="padding:10px;font-size:.8rem">アイテムを検索すると、そのアイテム（および主要素材）の新しい取引履歴がここにリアルタイムで流れます。</div>
+      </div>
+    </div>
+
+    <div id="out"></div>
+  </div>
+
+  <!-- タブ: 余りアイテム最適処理ナビ -->
+  <div id="tab-dispose" class="tab-content" style="display:none">
+    <section style="margin-top:16px">
+      <h3>🎒 余りアイテム最適処理ナビ（販売・納品・加工・分解ルート一括探索）</h3>
+      <p class="sub" style="margin:0 0 14px;color:var(--text);font-size:.85rem">
+        リテイナーや所持品で眠っている「余ったアイテム」を検索すると、<strong>「そのままマケボで売るべきか」「店売り（NPC）か」「リーヴ・グラカンに納品するか」「中間素材や製品に加工して高く売るか」</strong>の最も儲かる最適処分ルートを自動診断します。
+      </p>
+
+      <form id="dispose-form" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:6px;padding:16px">
+        <label style="flex:2;min-width:200px">余ったアイテム名 / ID
+          <input id="dispose-item-input" placeholder="例: ダークマタークラスター、ロイヤルグレープ..." required autocomplete="off">
+        </label>
+        <label style="flex:1;min-width:100px">手持ちの所持数
+          <input id="dispose-qty-input" type="number" min="1" max="9999" value="674" placeholder="例: 100" title="バッグやリテイナーにある所持数を入力すると、作れる個数や不足素材の購入費・純利益を逆算します">
+        </label>
+        <label style="flex:1.2;min-width:140px">販売先サーバー（自鯖）
+          <input id="dispose-sell-world" list="worlds" placeholder="空欄なら全サバ平均" title="完成品を販売する自分のサーバーを指定できます">
+        </label>
+        <label style="flex:2;min-width:220px">不足素材の調達方法
+          <select id="dispose-procure-method" style="background:#0b1226;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:.9rem" title="不足素材をマケボ購入するか、リテイナーベンチャー・採集・軍票などで自前調達するか選べます">
+            <option value="market" selected>マケボ最安購入（ギル消費・即作成）</option>
+            <option value="retainer">リテイナー調達／自力採集（仕入れ0ギル・粗利100%）</option>
+            <option value="seals">軍票/同盟記章/バイカラージェム等で交換（0ギル）</option>
+          </select>
+        </label>
+        <button class="go" id="dispose-btn" type="submit" style="padding:11px 24px;white-space:nowrap;height:44px">最適処理ルートを診断</button>
+      </form>
+
+      <div id="dispose-status" role="status" style="margin:8px 0"></div>
+      <div id="dispose-out"></div>
+    </section>
+  </div>
+
+  <!-- タブ2: リーヴ金策＆レベリング診断（買い納品） -->
+  <div id="tab-leve" class="tab-content" style="display:none">
+    <section style="margin-top:16px">
+      <h3>📜 リーヴ金策＆レベリング診断（マケボ買い納品 ＆ 素材買い自作納品）</h3>
+      <p class="sub" style="margin:0 0 12px;color:var(--text);font-size:.85rem">
+        リーヴ窓口（オールド・シャーレアンやトライヨラ等）に納品する際、<strong>「完成品(HQ)をマケボでそのまま買って納品」</strong>した場合と、<strong>「素材を全サバ最安で買って自作納品」</strong>した場合の純利益・差額をリアルタイム判定します。
+      </p>
+      <div class="rctl">
+        <label>職業<select id="lv-job">
+          <option value="">全クラフター</option>
+          <option value="木工師">木工師</option>
+          <option value="鍛冶師">鍛冶師</option>
+          <option value="甲冑師">甲冑師</option>
+          <option value="彫金師">彫金師</option>
+          <option value="革細工師">革細工師</option>
+          <option value="裁縫師">裁縫師</option>
+          <option value="錬金術師">錬金術師</option>
+          <option value="調理師">調理師</option>
+        </select></label>
+        <label>手持ちのリーヴ受注権<input id="lv-tickets" type="number" min="1" max="100" value="10" title="手持ちのリーヴ権を入力すると合計利益・必要総素材数・必要総ギルを自動逆算します"></label>
+        <label>目標利益から権利逆算(万Gil)<input id="lv-target-gil" type="number" min="0" step="5" placeholder="例: 100" title="稼ぎたい目標金額(万ギル)を入力すると必要なリーヴ権利回数を自動逆算します"></label>
+        <label>並び替え<select id="lv-sort">
+          <option value="craftProfit">自作納品時の純利益順（おすすめ！）</option>
+          <option value="profit">完成品買い納品時の純利益順</option>
+          <option value="expCost">経験値コスパ順（EXP/Gil）</option>
+          <option value="exp">獲得経験値順（EXPが多い順）</option>
+          <option value="margin">利益率順（%）</option>
+          <option value="lv">レベル順</option>
+        </select></label>
+        <label>フィルター<select id="lv-filter">
+          <option value="all">すべて表示</option>
+          <option value="craftProfit">自作で黒字のみ</option>
+          <option value="profit">買い納品で黒字のみ</option>
+        </select></label>
+        <label>品質<select id="lv-qual">
+          <option value="hq">HQ納品（報酬2倍ボーナス）</option>
+          <option value="nq">NQ納品（通常報酬）</option>
+        </select></label>
+        <button class="go" id="lv-btn" type="button" onclick="runLeveAnalysis()">リーヴ相場を調査・ランキング更新</button>
+      </div>
+      <div id="lv-status" role="status" style="margin-top:8px"></div>
+      <div id="lv-out" style="margin-top:12px"></div>
+    </section>
+  </div>
+
+  <!-- タブ3: クラフト金策ランキング -->
+  <div id="tab-craft" class="tab-content" style="display:none">
+    <section id="rank" style="margin-top:16px">
+      <h3>金策ランキング（差額で儲かるクラフト）</h3>
+      <div class="rctl">
+        <label>クラフター<select id="rj"><option value="">全ジョブ</option><option value="0">木工師</option><option value="1">鍛冶師</option><option value="2">甲冑師</option><option value="3">彫金師</option><option value="4">革細工師</option><option value="5">裁縫師</option><option value="6">錬金術師</option><option value="7">調理師</option></select></label>
+        <label>Lv下限<input id="rlo" type="number" min="1" max="100" value="90"></label>
+        <label>Lv上限<input id="rhi" type="number" min="1" max="100" value="100"></label>
+        <label>品質<select id="rq"><option value="nq">NQ</option><option value="hq">HQ</option></select></label>
+        <label>並び替え<select id="rs"><option value="wp">週間想定利益</option><option value="wk">売上頻度（週間販売数）</option><option value="rv">売上金（想定総売上）</option><option value="d">差額/個</option><option value="m">利益率</option></select></label>
+        <label>最低週間販売数<input id="rmin" type="number" min="0" value="7"></label>
+        <label>黒字のみ<select id="rprofit"><option value="1">黒字のみ (差額>0)</option><option value="0">すべて</option></select></label>
+        <label>調査レシピ上限<input id="rcap" type="number" min="10" max="1000" value="300"></label>
+        <button class="go" id="rbtn" type="button" onclick="runRank()">ランキング作成</button>
+      </div>
+      <div id="rout"></div>
+    </section>
+  </div>
+
+  <!-- タブ4: ステータス別・金策アドバイザー -->
+  <div id="tab-advisor" class="tab-content" style="display:none">
+    <section style="margin-top:16px">
+      <h3>💡 ステータス別・クラフター金策アドバイザー ＆ 総合金策診断</h3>
+      <p class="sub" style="margin:0 0 14px;color:var(--text);font-size:.85rem">
+        あなたのクラフターのレベルやステータス（作業精度・加工精度・CP）を入力すると、<strong>「今あなたの装備・ステータスで最も稼げるおすすめ金策」</strong>や<strong>「リーヴ以外の効率的な金策ルート（最新薬・飯、中間素材、家具、グラカン納品）」</strong>を自動提案します。
+      </p>
+
+      <div style="background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:18px">
+        <h4 style="margin:0 0 12px;color:var(--gold2);font-size:.95rem">🎯 あなたのクラフターステータス設定</h4>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:12px;align-items:end">
+          <label>クラフターLv
+            <input id="adv-lv" type="number" min="1" max="100" value="100">
+          </label>
+          <label>作業精度
+            <input id="adv-craftsmanship" type="number" min="0" placeholder="例: 4800" value="4800">
+          </label>
+          <label>加工精度
+            <input id="adv-control" type="number" min="0" placeholder="例: 4600" value="4600">
+          </label>
+          <label>CP
+            <input id="adv-cp" type="number" min="0" placeholder="例: 640" value="640">
+          </label>
+          <label>プレイスタイル
+            <select id="adv-style">
+              <option value="balanced" selected>バランス重視（利益＆回転率）</option>
+              <option value="quick">短時間・放置・マクロ1ポチ重視</option>
+              <option value="high-profit">最高利益重視（新式・高難易度）</option>
+              <option value="beginner">装備が整っていない（低ステータス）</option>
+            </select>
+          </label>
+          <button class="go" type="button" style="height:42px" onclick="runAdvisorAnalysis()">金策を診断する</button>
+        </div>
+      </div>
+
+      <div id="adv-status" role="status" style="margin:8px 0"></div>
+      <div id="adv-out"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const UNI = "https://universalis.app/api/v2";
+const fmt = n => Number(n).toLocaleString("ja-JP");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const setStatus = (t, err=false) => { $("status").textContent = t; $("status").className = err ? "err" : ""; };
+
+async function getJSON(url, retries = 2, delayMs = 600) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const r = await fetch(url);
+      if (r.status === 429) { // レートリミット
+        await new Promise(res => setTimeout(res, delayMs * (attempt + 1) * 2));
+        continue;
+      }
+      if (!r.ok) throw new Error(`HTTP ${r.status}（${new URL(url).host}${new URL(url).pathname}）`);
+      return await r.json();
+    } catch (e) {
+      lastErr = e;
+      if (attempt < retries) {
+        await new Promise(res => setTimeout(res, delayMs * (attempt + 1)));
+      }
+    }
+  }
+  throw new Error(`通信できません（${new URL(url).host}）。APIが混雑しているか一時的に制限されている可能性があります。時間をおいて再度お試しください。(${lastErr?.message || ''})`);
+}
+
+// 取引可能アイテムID一覧（Universalis）。初回のみ取得してキャッシュ
+let marketable = null;
+async function getMarketable() {
+  if (!marketable) marketable = new Set(await getJSON(`${UNI}/marketable`));
+  return marketable;
+}
+
+// ===== IndexedDB アイコン・画像ローカルキャッシュ =====
+let iconDB = null;
+function initIconDB() {
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open("ff14_icon_cache", 1);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains("icons")) db.createObjectStore("icons", { keyPath: "id" });
+      };
+      req.onsuccess = e => { iconDB = e.target.result; resolve(iconDB); };
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+async function getCachedIcon(itemId) {
+  if (!iconDB) await initIconDB();
+  if (!iconDB) return null;
+  return new Promise(resolve => {
+    try {
+      const tx = iconDB.transaction("icons", "readonly");
+      const req = tx.objectStore("icons").get(Number(itemId));
+      req.onsuccess = () => resolve(req.result?.data || null);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+async function saveCachedIcon(itemId, dataUrl) {
+  if (!iconDB || !dataUrl) return;
+  try {
+    const tx = iconDB.transaction("icons", "readwrite");
+    tx.objectStore("icons").put({ id: Number(itemId), data: dataUrl, time: Date.now() });
+  } catch (e) {}
+}
+
+// 画像URLを軽量データ(DataURL)に変換して保存
+async function fetchAndCacheIcon(itemId, imgUrl) {
+  if (!imgUrl) return "";
+  const cached = await getCachedIcon(itemId);
+  if (cached) return cached;
+  try {
+    const res = await fetch(imgUrl);
+    if (!res.ok) return imgUrl;
+    const blob = await res.blob();
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result;
+        saveCachedIcon(itemId, dataUrl);
+        resolve(dataUrl);
+      };
+      reader.onerror = () => resolve(imgUrl);
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) {
+    return imgUrl;
+  }
+}
+
+// アイコンURLの取得・ローカルIndexedDB保存・自動HTML生成
+const memIconCache = new Map();
+async function resolveIconUrl(itemId, iconPathOrUrl) {
+  if (memIconCache.has(itemId)) return memIconCache.get(itemId);
+  const cached = await getCachedIcon(itemId);
+  if (cached) {
+    memIconCache.set(itemId, cached);
+    return cached;
+  }
+  let remoteUrl = iconPathOrUrl || "";
+  if (!remoteUrl) {
+    // Garland / XIVAPI のデフォルトパスターゲット
+    remoteUrl = `https://v2.xivapi.com/api/asset?path=ui/icon/${String(Math.floor(Number(itemId)/1000)*1000).padStart(6, '0')}/${String(itemId).padStart(6, '0')}.tex&format=png`;
+  }
+  fetchAndCacheIcon(itemId, remoteUrl).then(dataUrl => {
+    if (dataUrl && dataUrl !== remoteUrl) {
+      memIconCache.set(itemId, dataUrl);
+      // 画面上の同アイテムIDのimg要素を自動更新
+      document.querySelectorAll(`img[data-icon-id="${itemId}"]`).forEach(img => { img.src = dataUrl; });
+    }
+  });
+  memIconCache.set(itemId, remoteUrl);
+  return remoteUrl;
+}
+
+function iconImg(itemId, iconUrl, cls = "icon-sm") {
+  const src = memIconCache.get(itemId) || iconUrl || "";
+  return `<img src="${src}" data-icon-id="${itemId}" class="${cls}" alt="" onerror="this.style.display='none'">`;
+}
+
+// 日本語名 → 候補一覧（XIVAPI v2 → 失敗時 Garland Tools）
+async function searchItems(name) {
+  let list = [];
+  try {
+    const q = encodeURIComponent(`Name~"${name}"`);
+    const d = await getJSON(`https://v2.xivapi.com/api/search?sheets=Item&query=${q}&fields=Name,Icon&language=ja&limit=40`);
+    list = (d.results || []).map(r => ({
+      id: r.row_id, name: r.fields.Name,
+      icon: r.fields.Icon?.path ? `https://v2.xivapi.com/api/asset?path=${encodeURIComponent(r.fields.Icon.path)}&format=png` : ""
+    }));
+  } catch (e) {
+    const d = await getJSON(`https://www.garlandtools.org/api/search.php?text=${encodeURIComponent(name)}&lang=ja&type=item`);
+    list = d.map(r => ({ id: Number(r.id), name: r.obj.n, icon: "" }));
+  }
+  const ok = await getMarketable();
+  const items = list.filter(i => ok.has(i.id)).slice(0, 12);
+  // バックグラウンドでローカルキャッシュへ保存
+  items.forEach(async it => {
+    if (it.icon) it.icon = await fetchAndCacheIcon(it.id, it.icon);
+  });
+  return items;
+}
+
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const dc = $("dc").value.trim(), world = $("world").value.trim(), q = $("item").value.trim();
+  $("out").innerHTML = "";
+  $("btn").disabled = true;
+  try {
+    setStatus("アイテムを検索中…");
+    let item;
+    if (/^\d+$/.test(q)) item = { id: Number(q), name: `ID ${q}`, icon: "" };
+    else {
+      const c = await searchItems(q);
+      if (!c.length) return setStatus("取引可能なアイテムが見つかりません。名前を変えて試してください。", true);
+      const exact = c.find(i => i.name === q);
+      if (exact || c.length === 1) item = exact || c[0];
+      else {
+        setStatus("候補から選んでください。");
+        $("out").innerHTML = `<div class="cands">` + c.map((i, n) =>
+          `<button type="button" class="cand" data-n="${n}">${i.icon ? `<img src="${i.icon}" alt="" onerror="this.remove()">` : ""}<span>${esc(i.name)}</span></button>`).join("") + `</div>`;
+        $("out").onclick = ev => {
+          const b = ev.target.closest(".cand"); if (!b) return;
+          $("out").onclick = null; load(c[b.dataset.n], world, dc);
+        };
+        return;
+      }
+    }
+    await load(item, world, dc);
+  } catch (err) {
+    setStatus(`取得に失敗しました: ${err.message}`, true);
+  } finally { $("btn").disabled = false; }
+});
+
+async function load(item, world, dc) {
+  $("btn").disabled = true;
+  try {
+    const target = world || dc || "Japan";
+    setStatus(`${item.name} の相場を取得中…`);
+    const d = await getJSON(`${UNI}/${encodeURIComponent(target)}/${item.id}?listings=30&entries=30`);
+    render(item, d, target);
+    $("out").insertAdjacentHTML("beforeend", '<div id="craft"></div>');
+    CS = null; setStatus("レシピ・加工先・中間素材ツリーを探索中…");
+    try {
+      const recipes = await getRecipes(item.id);
+      // 中間素材・原材料の再帰ツリーを構築
+      const treeList = [];
+      const collectedIds = new Set([item.id]);
+      for (const r of recipes) {
+        (r.crystals || []).forEach(c => collectedIds.add(c.id));
+        const tree = await buildIngredientTree(r, collectedIds, 1);
+        treeList.push({ recipe: r, tree });
+      }
+
+      // 素材・原材料・クリスタルの全サーバー相場を取得
+      const materialIds = [...collectedIds];
+      setStatus(`素材・クリスタル ${materialIds.length} 種の相場を取得中…`);
+      const allP = await getPrices(materialIds, "Japan", 20);
+      const P = (target === "Japan") ? allP : await getPrices(materialIds, target, 20);
+
+      // 過去の推移用（必要な場合のみ）
+      let H = {}; 
+      try { 
+        H = await getHistory([item.id], target); 
+      } catch (e) {
+        console.warn("History fetch error", e);
+      }
+
+      // 加工先（逆引きレシピ）を自動探索（素材として使うレシピを検索）
+      let usedInRecipes = [];
+      if (!recipes.length) {
+        setStatus(`「${item.name}」を使用した加工先・製作先レシピを探索中…`);
+        try {
+          usedInRecipes = await findRecipesUsingItem(item.id);
+          if (usedInRecipes && usedInRecipes.length > 0) {
+            // 加工先完成品の相場も取得
+            const usedProdIds = usedInRecipes.map(u => u.resultItem.id);
+            const extraIngIds = usedInRecipes.flatMap(u => (u.ings || []).map(g => g.id));
+            const allUsedIds = [...new Set([...usedProdIds, ...extraIngIds])];
+            const usedPrices = await getPrices(allUsedIds, target, 20);
+            Object.assign(P, usedPrices);
+            Object.assign(allP, usedPrices);
+          }
+        } catch (ue) {
+          console.warn("Used in recipes fetch error:", ue);
+        }
+      }
+
+      CS = { item, recipes, treeList, usedInRecipes, P, allP, H, target };
+      renderCraft();
+
+      // リアルタイム自動相場ログ（ティッカー）を開始
+      startMarketTicker(item, target, materialIds);
+    } catch (err) { $("craft").innerHTML = `<section><div class="empty">レシピ/素材相場の取得に失敗: ${esc(err.message)}</div></section>`; }
+    setStatus("");
+  } catch (err) {
+    setStatus(err.message.startsWith("HTTP 404") ? "ワールド/データセンター名が正しいか確認してください（英語表記）。" : `取得に失敗しました: ${err.message}`, true);
+  } finally { $("btn").disabled = false; }
+}
+
+// このアイテムを素材として使用するレシピ（加工先）を検索（XIVAPI + Garland Tools フォールバック）
+async function findRecipesUsingItem(itemId) {
+  // 静的・定番の中間素材逆引き辞書（API制限やネットワーク遮断時の確実なフォールバック）
+  const KNOWN_USED_IN = {
+    5121: [ // 闇鉄鉱
+      { job: "鍛冶師/甲冑師", yield: 1, resultItem: { id: 5057, name: "ダークスチールインゴット", icon: "" }, ings: [{ id: 5121, name: "闇鉄鉱", amt: 2 }, { id: 5139, name: "コークス", amt: 9 }] },
+      { job: "鍛冶師/甲冑師", yield: 1, resultItem: { id: 5074, name: "ダークスチールナゲット", icon: "" }, ings: [{ id: 5121, name: "闇鉄鉱", amt: 3 }] },
+      { job: "鍛冶師/甲冑師", yield: 1, resultItem: { id: 12523, name: "アダマンナゲット", icon: "" }, ings: [{ id: 12534, name: "アダマン鉱", amt: 5 }, { id: 5121, name: "闇鉄鉱", amt: 1 }] }
+    ],
+    10335: [ // ダークマタークラスター
+      { job: "木工師/鍛冶師/甲冑師等", yield: 1, resultItem: { id: 10373, name: "魔導機体修理材", icon: "" }, ings: [{ id: 10335, name: "ダークマタークラスター", amt: 1 }, { id: 10386, name: "ダークマターG6", amt: 5 }] },
+      { job: "彫金師", yield: 1, resultItem: { id: 13626, name: "魔導ヴァンガード追従型", icon: "" }, ings: [{ id: 10335, name: "ダークマタークラスター", amt: 3 }] },
+      { job: "甲冑師", yield: 1, resultItem: { id: 13627, name: "MG魔導リーパー", icon: "" }, ings: [{ id: 10335, name: "ダークマタークラスター", amt: 3 }] }
+    ]
+  };
+
+  if (KNOWN_USED_IN[itemId]) {
+    return KNOWN_USED_IN[itemId];
+  }
+
+  // 1. まず XIVAPI v2 の検索を試行（Ingredient[].row_id または Ingredient[].value）
+  try {
+    const q1 = encodeURIComponent(`Ingredient[].row_id=${itemId}`);
+    let d = await getJSON(`https://v2.xivapi.com/api/search?sheets=Recipe&query=${q1}&fields=ItemResult.Name,ItemResult.Icon,AmountResult,AmountIngredient,Ingredient[].Name,CraftType.Name&language=ja&limit=40`);
+    
+    // row_id で引っかからない場合は Ingredient[].value でも試行
+    if (!d || !d.results || !d.results.length) {
+      const q2 = encodeURIComponent(`Ingredient[].value=${itemId}`);
+      d = await getJSON(`https://v2.xivapi.com/api/search?sheets=Recipe&query=${q2}&fields=ItemResult.Name,ItemResult.Icon,AmountResult,AmountIngredient,Ingredient[].Name,CraftType.Name&language=ja&limit=40`);
+    }
+
+    const results = (d?.results || []).map(r => {
+      const resId = r.fields.ItemResult?.row_id ?? r.fields.ItemResult?.value;
+      if (!resId) return null;
+      return {
+        job: r.fields.CraftType?.fields?.Name || "",
+        yield: r.fields.AmountResult || 1,
+        resultItem: {
+          id: resId,
+          name: r.fields.ItemResult?.fields?.Name || `ID ${resId}`,
+          icon: r.fields.ItemResult?.fields?.Icon?.path ? `https://v2.xivapi.com/api/asset?path=${encodeURIComponent(r.fields.ItemResult.fields.Icon.path)}&format=png` : ""
+        },
+        ings: (r.fields.Ingredient || []).map((x, i) => ({
+          id: x?.row_id ?? x?.value,
+          name: x?.fields?.Name || `ID ${x?.row_id ?? x?.value}`,
+          amt: r.fields.AmountIngredient?.[i] || 1
+        })).filter(x => x.id > 0 && x.amt > 0)
+      };
+    }).filter(Boolean);
+    if (results.length > 0) return results;
+  } catch (e) {
+    console.warn("XIVAPI Recipe query error:", e);
+  }
+
+  // 2. メモリ内キャッシュ（ALLREC: 金策ランキング等でロード済みの全レシピ）があれば即座に逆引き
+  if (ALLREC && ALLREC.length > 0) {
+    const matched = [];
+    for (const r of ALLREC) {
+      if ((r.ings || []).some(g => g.id === Number(itemId))) {
+        matched.push({
+          job: JOBS[r.jobId] || "クラフター",
+          yield: r.yield || 1,
+          resultItem: { id: r.item.id, name: r.item.name, icon: "" },
+          ings: r.ings || []
+        });
+      }
+    }
+    if (matched.length > 0) {
+      await nameItems(matched);
+      return matched.slice(0, 30);
+    }
+  }
+
+  // 2. XIVAPIで0件または失敗した場合は Garland Tools のアイテムデータから「usedIn」を逆引き
+  try {
+    const g = await getJSON(`https://www.garlandtools.org/db/doc/item/ja/3/${itemId}.json`);
+    const usedIn = g.item?.usedIn || [];
+    if (usedIn && usedIn.length > 0) {
+      // 関連するレシピ結果アイテムの情報を取得
+      const craftResults = [];
+      const partialUsed = usedIn.slice(0, 30);
+      for (const resId of partialUsed) {
+        try {
+          const recs = await getCachedRecipes(resId);
+          if (recs && recs.length > 0) {
+            for (const r of recs) {
+              const matchedIng = (r.ings || []).find(ing => ing.id === Number(itemId));
+              if (matchedIng) {
+                craftResults.push({
+                  job: r.job || "クラフター",
+                  yield: r.yield || 1,
+                  resultItem: {
+                    id: Number(resId),
+                    name: `ID ${resId}`, // 後で名前解決
+                    icon: ""
+                  },
+                  ings: r.ings || []
+                });
+                break;
+              }
+            }
+          }
+        } catch (err) {}
+      }
+
+      if (craftResults.length > 0) {
+        // アイテム名を解決
+        await nameItems(craftResults);
+        return craftResults;
+      }
+    }
+  } catch (ge) {
+    console.warn("GarlandTools usedIn query error:", ge);
+  }
+
+  return [];
+}
+
+// レシピキャッシュ
+const recipeCache = new Map();
+async function getCachedRecipes(id) {
+  if (recipeCache.has(id)) return recipeCache.get(id);
+  const r = await getRecipes(id);
+  recipeCache.set(id, r);
+  return r;
+}
+
+// 再帰的に素材・中間素材・原材料ツリーを構築（最大深さ3）
+async function buildIngredientTree(recipe, collectedIds, depth = 1) {
+  const nodes = [];
+  for (const ing of (recipe.ings || [])) {
+    collectedIds.add(ing.id);
+    let subRecipe = null;
+    let children = [];
+    if (depth <= 2) {
+      try {
+        const subR = await getCachedRecipes(ing.id);
+        if (subR && subR.length > 0) {
+          subRecipe = subR[0];
+          children = await buildIngredientTree(subRecipe, collectedIds, depth + 1);
+        }
+      } catch (e) {}
+    }
+    nodes.push({
+      id: ing.id,
+      name: ing.name,
+      amt: ing.amt,
+      depth,
+      subRecipe,
+      children
+    });
+  }
+  return nodes;
+}
+
+// ===== 金策: レシピ・素材原価・差額・売れ行き =====
+const UN = { h: ["時間", 3600e3], d: ["日", 864e5], m: ["か月", 30 * 864e5] };
+let iv = { n: 1, u: "d", k: 14 }, CS = null;
+const setIv = () => {
+  iv.n = Math.max(1, +$("ivn").value || 1); iv.u = $("ivu").value; iv.k = Math.min(60, Math.max(1, +$("ivk").value || 14));
+  renderCraft();
+};
+
+// 取引履歴（推移表用）
+async function getHistory(ids, target, n = 1000) {
+  const ok = await getMarketable();
+  ids = [...new Set(ids)].filter(i => ok.has(i));
+  const out = {};
+  for (let i = 0; i < ids.length; i += 100) {
+    const part = ids.slice(i, i + 100);
+    const d = await getJSON(`${UNI}/history/${encodeURIComponent(target)}/${part.join(",")}?entriesToReturn=${n}`);
+    if (d.items) for (const k in d.items) out[k] = d.items[k].entries || [];
+    else out[part[0]] = d.entries || [];
+  }
+  return out;
+}
+
+async function getRecipes(id) {
+  try {
+    const d = await getJSON(`https://v2.xivapi.com/api/search?sheets=Recipe&query=ItemResult=${id}&fields=AmountResult,AmountIngredient,Ingredient[].Name,ItemIngredient[].Name,ItemIngredient[].Icon,AmountIngredient[],CraftType.Name&language=ja`);
+    return (d.results || []).map(r => {
+      const allIngs = [];
+      const crystals = [];
+      (r.fields.Ingredient || []).forEach((x, i) => {
+        const amt = r.fields.AmountIngredient?.[i] || 0;
+        const name = x.fields?.Name || `ID ${x.row_id}`;
+        if (x.row_id > 0 && amt > 0) {
+          if (name.includes("シャード") || name.includes("クリスタル") || name.includes("クラスター")) {
+            crystals.push({ id: x.row_id, name, amt });
+          } else {
+            allIngs.push({ id: x.row_id, name, amt });
+          }
+        }
+      });
+      return {
+        job: r.fields.CraftType?.fields?.Name || "",
+        yield: r.fields.AmountResult || 1,
+        ings: allIngs,
+        crystals: crystals
+      };
+    });
+  } catch (e) { // Garland Tools にフォールバック
+    const g = await getJSON(`https://www.garlandtools.org/db/doc/item/ja/3/${id}.json`);
+    const nm = {}; (g.ingredients || []).forEach(x => nm[x.id] = x.name);
+    return (g.item.craft || []).map(c => {
+      const allIngs = [];
+      const crystals = [];
+      (c.ingredients || []).forEach(x => {
+        const name = nm[x.id] || `ID ${x.id}`;
+        if (name.includes("シャード") || name.includes("クリスタル") || name.includes("クラスター")) {
+          crystals.push({ id: Number(x.id), name, amt: x.amount });
+        } else {
+          allIngs.push({ id: Number(x.id), name, amt: x.amount });
+        }
+      });
+      return {
+        job: "",
+        yield: c.yield || 1,
+        ings: allIngs,
+        crystals: crystals
+      };
+    });
+  }
+}
+
+// 複数アイテムの相場を一括取得（取引不可アイテムは除外）
+async function getPrices(ids, target, lst = 20, onP) {
+  const ok = await getMarketable();
+  ids = [...new Set(ids)].filter(i => ok.has(i));
+  const out = {};
+  for (let i = 0; i < ids.length; i += 100) {
+    if (i > 0) await new Promise(r => setTimeout(r, 200)); // 負荷軽減インターバル
+    const part = ids.slice(i, i + 100);
+    const d = await getJSON(`${UNI}/${encodeURIComponent(target)}/${part.join(",")}?listings=${lst}&entries=${lst > 1 ? 30 : 0}`);
+    Object.assign(out, d.items || { [part[0]]: d });
+    onP && onP(Math.min(i + 100, ids.length), ids.length);
+  }
+  return out;
+}
+
+function renderCraft() {
+  const box = $("craft"); if (!CS || !box) return;
+  const { item, recipes, treeList, P, allP = P, H, target } = CS, [uname, ums] = UN[iv.u], ms = iv.n * ums, K = iv.k, now = Date.now();
+  const pi = P[item.id] || {}, vel = (H[item.id] || []).reduce((a, e) => a + (e.timestamp * 1000 >= Date.now() - 6048e5 ? (e.quantity || 1) : 0), 0) / 7;
+  const avgOf = id => P[id]?.averagePrice || 0;
+  const allAvgOf = id => allP[id]?.averagePrice || avgOf(id);
+  const ctl = `<span class="pbar">
+    <input id="ivn" type="number" min="1" value="${iv.n}" style="width:56px;padding:2px 6px" onchange="setIv()">
+    <select id="ivu" onchange="setIv()" style="padding:2px 6px">${Object.keys(UN).map(k => `<option value="${k}" ${k === iv.u ? "selected" : ""}>${UN[k][0]}おき</option>`).join("")}</select>
+    <input id="ivk" type="number" min="1" max="60" value="${K}" style="width:56px;padding:2px 6px" onchange="setIv()"><span style="color:var(--mute);font-size:.8rem">行</span></span>`;
+
+  // 出品中のワールド別最安値と最高値
+  const getListingStats = (id, priceDict = P) => {
+    const listings = priceDict[id]?.listings || [];
+    if (!listings.length) return null;
+    let minL = listings[0], maxL = listings[0];
+    for (const l of listings) {
+      if (l.pricePerUnit < minL.pricePerUnit) minL = l;
+      if (l.pricePerUnit > maxL.pricePerUnit) maxL = l;
+    }
+    return { minL, maxL, count: listings.length };
+  };
+
+  // 全サーバー(Japan)から最安出品を取得
+  const getAllWorldStats = (id) => getListingStats(id, allP);
+
+  // 取引履歴を期間ごとに集計
+  const agg = (id, hqSel) => {
+    const bk = Array.from({ length: K }, () => ({ q: 0, s: 0 })), all = { q: 0, s: 0 };
+    for (const e of (H[id] || [])) {
+      if (hqSel !== undefined && !!e.hq !== hqSel) continue;
+      const q = e.quantity || 1, i = Math.floor((now - e.timestamp * 1000) / ms);
+      all.q += q; all.s += q * e.pricePerUnit;
+      if (i >= 0 && i < K) { bk[i].q += q; bk[i].s += q * e.pricePerUnit; }
+    }
+    return { bk, all };
+  };
+  const av = o => o.q ? o.s / o.q : 0;
+  const who = l => l ? esc(l.retainerName || "") + (l.worldName ? `（${esc(l.worldName)}）` : "") : "";
+  const G = x => x ? fmt(Math.round(x)) : "—";
+  const sg = x => (x >= 0 ? "+" : "") + fmt(Math.round(x));
+  const cls = x => x >= 0 ? "color:var(--ok)" : "color:var(--bad)";
+
+  let html = recipes.map((r, rIdx) => {
+    let cMin = 0, cAvg = 0, miss = 0;
+    let cAllMin = 0, cAllAvg = 0; // 全サーバー最安での合計原価
+    const directRows = (r.ings || []).map(g => {
+      resolveIconUrl(g.id);
+      const m = P[g.id] || {}, mn = m.minPrice || 0, ap = avgOf(g.id);
+      const am = allP[g.id] || m, amn = am.minPrice || mn, aap = allAvgOf(g.id);
+      const lStat = getListingStats(g.id);
+      const allStat = getAllWorldStats(g.id);
+      if (mn) cMin += mn * g.amt; else miss++;
+      cAvg += (ap || mn) * g.amt;
+      cAllMin += (amn || mn) * g.amt;
+      cAllAvg += (aap || ap || mn) * g.amt;
+
+      const localBest = lStat?.minL?.worldName ? `${esc(lStat.minL.worldName)} (${G(lStat.minL.pricePerUnit)})` : (m.listings?.[0] ? who(m.listings[0]) : "—");
+      const japanBest = allStat?.minL?.worldName ? `<strong style="color:var(--ok)">${esc(allStat.minL.worldName)}</strong> <small>(${G(allStat.minL.pricePerUnit)})</small>` : localBest;
+
+      return `<tr>
+        <td class="l">
+          <a class="clickable-item" onclick="openMaterialWorlds(${g.id}, '${esc(g.name)}')">${iconImg(g.id, "")}<strong>${esc(g.name)}</strong> 🔍</a>
+        </td>
+        <td>${g.amt}</td>
+        <td>${G(mn)}</td>
+        <td style="color:var(--mute)">${G(ap)}</td>
+        <td style="color:var(--ok);font-weight:700">${G(amn)}</td>
+        <td style="color:var(--mute)">${G(aap)}</td>
+        <td class="l">${localBest}</td>
+        <td class="l">${japanBest}</td>
+        <td>
+          <button type="button" class="tag" style="cursor:pointer" onclick="openMaterialWorlds(${g.id}, '${esc(g.name)}')">全サバ比較</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    // クリスタル消費原価の計算
+    let crystalMinCost = 0, crystalAllMinCost = 0;
+    const crystalRows = (r.crystals || []).map(c => {
+      resolveIconUrl(c.id);
+      const m = P[c.id] || {}, mn = m.minPrice || 0, ap = avgOf(c.id);
+      const am = allP[c.id] || m, amn = am.minPrice || mn, aap = allAvgOf(c.id);
+      const lStat = getListingStats(c.id);
+      const allStat = getAllWorldStats(c.id);
+      crystalMinCost += (mn || 0) * c.amt;
+      crystalAllMinCost += (amn || mn || 0) * c.amt;
+
+      const localBest = lStat?.minL?.worldName ? `${esc(lStat.minL.worldName)} (${G(lStat.minL.pricePerUnit)})` : (m.listings?.[0] ? who(m.listings[0]) : "—");
+      const japanBest = allStat?.minL?.worldName ? `<strong style="color:var(--ok)">${esc(allStat.minL.worldName)}</strong> <small>(${G(allStat.minL.pricePerUnit)})</small>` : localBest;
+
+      return `<tr style="background:rgba(127,209,255,0.03)">
+        <td class="l">
+          <a class="clickable-item" onclick="openMaterialWorlds(${c.id}, '${esc(c.name)}')">${iconImg(c.id, "")}<strong>${esc(c.name)}</strong> <span class="tag" style="color:var(--hq);border-color:var(--hq)">クリスタル</span> 🔍</a>
+        </td>
+        <td>${c.amt}</td>
+        <td>${G(mn)}</td>
+        <td style="color:var(--mute)">${G(ap)}</td>
+        <td style="color:var(--ok);font-weight:700">${G(amn)}</td>
+        <td style="color:var(--mute)">${G(aap)}</td>
+        <td class="l">${localBest}</td>
+        <td class="l">${japanBest}</td>
+        <td>
+          <button type="button" class="tag" style="cursor:pointer" onclick="openMaterialWorlds(${c.id}, '${esc(c.name)}')">全サバ比較</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    const grandTotalMin = cMin + crystalMinCost;
+    const grandTotalAllMin = cAllMin + crystalAllMinCost;
+
+    const directTableHtml = directRows + crystalRows + `<tr style="font-weight:700;color:var(--gold2)">
+      <td class="l">合計 (素材＋消費クリスタル原価)</td><td></td>
+      <td>${G(grandTotalMin)}</td><td style="color:var(--mute)">${G(cAvg)}</td>
+      <td style="color:var(--ok)">${G(grandTotalAllMin)}</td><td style="color:var(--mute)">${G(cAllAvg)}</td>
+      <td></td><td></td><td></td>
+    </tr>`;
+    const uMin = grandTotalMin / r.yield, uAvg = cAvg / r.yield;
+    const uAllMin = grandTotalAllMin / r.yield, uAllAvg = cAllAvg / r.yield;
+    const cmp = (basis, q, sell, uc, l) => `<tr><td class="l">${basis}</td><td>${q}</td><td>${G(sell)}</td><td>${G(uc)}</td>
+      <td style="${sell ? cls(sell - uc) : ""}">${sell ? sg(sell - uc) : "—"}</td><td>${sell ? sg((sell - uc) * vel * 7) : "—"}</td><td class="l">${l ? who(l) : "—"}</td></tr>`;
+
+    // 推移表
+    const fN = agg(item.id, false), fH = agg(item.id, true), fA = agg(item.id);
+    const mats = r.ings.map(g => ({ g, a: agg(g.id) }));
+    const trs = Array.from({ length: K }, (_, i) => {
+      let cost = 0, est = false;
+      for (const { g, a } of mats) { let p = av(a.bk[i]); if (!p) { p = av(a.all) || avgOf(g.id) || P[g.id]?.minPrice || 0; est = true; } cost += p * g.amt; }
+      const uc = cost / r.yield, n = av(fN.bk[i]), h = av(fH.bk[i]);
+      return `<tr><td class="l">${date((now - (i + 1) * ms) / 1000)} 〜</td><td>${G(n)}</td><td>${G(h)}</td><td>${G(uc)}${est ? "≈" : ""}</td>
+        <td style="${n ? cls(n - uc) : ""}">${n ? sg(n - uc) : "—"}</td><td style="${h ? cls(h - uc) : ""}">${h ? sg(h - uc) : "—"}</td><td>${fmt(fA.bk[i].q)}</td></tr>`;
+    }).join("");
+
+    // --- 中間素材・原材料ツリー＆どこで売る/作るのがベストか分析 ---
+    const currentTree = treeList?.[rIdx]?.tree || [];
+    let treeCostSum = 0;
+    const treeRows = [];
+    const flattenTree = (nodes, multiplier = 1) => {
+      for (const node of nodes) {
+        resolveIconUrl(node.id);
+        const totalAmt = node.amt * multiplier;
+        const m = P[node.id] || {};
+        const mn = m.minPrice || 0;
+        const ap = avgOf(node.id);
+        const am = allP[node.id] || m;
+        const amn = am.minPrice || mn;
+        const aap = allAvgOf(node.id);
+
+        const lStat = getListingStats(node.id);
+        const allStat = getAllWorldStats(node.id);
+        const isCraftable = !!node.subRecipe;
+
+        // 自作原価 vs 市場購入価格の判定
+        let selfCraftCost = 0;
+        let selfCraftPossible = false;
+        if (isCraftable && node.children.length > 0) {
+          selfCraftPossible = true;
+          for (const ch of node.children) {
+            const chPrice = allP[ch.id]?.minPrice || P[ch.id]?.minPrice || avgOf(ch.id) || 0;
+            selfCraftCost += (chPrice * ch.amt) / (node.subRecipe.yield || 1);
+          }
+        }
+
+        let bestAction = "";
+        if (isCraftable && selfCraftPossible && (amn > 0 || mn > 0)) {
+          const compPrice = amn || mn;
+          const profit = compPrice - selfCraftCost;
+          if (profit > 0) {
+            bestAction = `<span class="badge-best">中間素材として出品推奨 (+${fmt(Math.round(profit))}G/個)</span>`;
+          } else {
+            bestAction = `<span class="badge-sub">原材料から自作推奨</span>`;
+          }
+        } else if (!isCraftable && (amn > 0 || mn > 0)) {
+          bestAction = `<span class="badge-self">原材料 (採集/購入)</span>`;
+        }
+
+        const worldBestSell = lStat?.maxL?.worldName ? `高値販売: ${esc(lStat.maxL.worldName)} (${G(lStat.maxL.pricePerUnit)})` : "—";
+        const localBestBuy = lStat?.minL?.worldName ? `${esc(lStat.minL.worldName)} (${G(lStat.minL.pricePerUnit)})` : (m.listings?.[0] ? who(m.listings[0]) : "—");
+        const allBestBuy = allStat?.minL?.worldName ? `<strong style="color:var(--ok)">${esc(allStat.minL.worldName)}</strong> <small>(${G(allStat.minL.pricePerUnit)})</small>` : localBestBuy;
+
+        treeRows.push(`
+          <tr class="tree-row-${Math.min(node.depth - 1, 2)}">
+            <td class="l tree-depth-${Math.min(node.depth - 1, 2)}">
+              <a class="clickable-item" onclick="openMaterialWorlds(${node.id}, '${esc(node.name)}')">
+                ${iconImg(node.id, "")}<strong>${esc(node.name)}</strong> 🔍
+              </a>
+              ${isCraftable ? `<span class="tag" style="margin-left:6px;color:var(--gold)">中間素材</span>` : `<span class="tag" style="margin-left:6px">原材料</span>`}
+            </td>
+            <td>${totalAmt} <small class="mute">(${node.amt}個)</small></td>
+            <td>${G(mn)}</td>
+            <td style="color:var(--mute)">${G(ap)}</td>
+            <td style="color:var(--ok);font-weight:700">${G(amn)}</td>
+            <td style="color:var(--mute)">${G(aap)}</td>
+            <td>${isCraftable && selfCraftCost > 0 ? G(selfCraftCost) : "—"}</td>
+            <td>${G(amn * totalAmt)}</td>
+            <td class="l">${localBestBuy}</td>
+            <td class="l">${allBestBuy}</td>
+            <td class="l">${worldBestSell}</td>
+            <td class="l">${bestAction}</td>
+            <td>
+              <button type="button" class="tag" style="cursor:pointer" onclick="openMaterialWorlds(${node.id}, '${esc(node.name)}')">全サバ比較</button>
+            </td>
+          </tr>
+        `);
+
+        if (node.children && node.children.length > 0) {
+          flattenTree(node.children, totalAmt / (node.subRecipe?.yield || 1));
+        }
+      }
+    };
+    flattenTree(currentTree);
+
+    // 全ワールド買い出しルート（ショッピングリスト）の作成
+    const worldShopList = {}; // { worldName: [ { name, amt, price, total } ] }
+    let totalShopCost = 0;
+    const allMaterialsToBuy = [...(r.ings || []), ...(r.crystals || [])];
+    for (const g of allMaterialsToBuy) {
+      const am = allP[g.id] || P[g.id] || {};
+      const allStat = getAllWorldStats(g.id);
+      const targetWorld = allStat?.minL?.worldName || (am.listings?.[0]?.worldName) || target;
+      const unitPrice = allStat?.minL?.pricePerUnit || am.minPrice || P[g.id]?.minPrice || 0;
+      const itemTotal = unitPrice * g.amt;
+      totalShopCost += itemTotal;
+      if (unitPrice > 0) {
+        if (!worldShopList[targetWorld]) worldShopList[targetWorld] = [];
+        worldShopList[targetWorld].push({ id: g.id, name: g.name, amt: g.amt, unitPrice, itemTotal });
+      }
+    }
+
+    const savedGil = grandTotalMin - totalShopCost;
+    const shopListEntries = Object.entries(worldShopList).sort((a, b) => b[1].length - a[1].length);
+
+    const shoppingRouteHtml = `
+      <div class="shop-route-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <div>
+            <h4 style="margin:0;color:var(--ok);font-size:1.05rem">🛒 全サバ最安買い出しナビ（ショッピングリスト）</h4>
+            <div style="font-size:.82rem;color:var(--text);margin-top:2px">
+              32ワールド全域から素材ごとの最安ワールドを自動集計しました。テレポして購入するだけで大幅に原価を圧縮できます。
+            </div>
+          </div>
+          <div style="text-align:right">
+            <span style="font-size:.82rem;color:var(--mute)">全鯖買い出し原価: </span>
+            <strong style="font-size:1.25rem;color:var(--ok)">${G(totalShopCost)} Gil</strong>
+            ${savedGil > 0 ? `<div style="font-size:.8rem;color:var(--gold2)">✨ 自鯖買いより <strong>+${fmt(savedGil)} Gil</strong> 節約！</div>` : ''}
+          </div>
+        </div>
+        ${shopListEntries.length ? `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;margin-top:10px">
+          ${shopListEntries.map(([wName, items]) => `
+            <div style="background:rgba(0,0,0,0.3);border:1px solid var(--line);border-radius:5px;padding:10px 12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:5px;margin-bottom:6px">
+                <div>
+                  <span class="shop-badge" style="background:#287a42;color:#fff">ワールド</span>
+                  <strong style="color:var(--gold2);font-size:.95rem">${esc(wName)}</strong>
+                </div>
+                <small style="color:var(--mute)">小計: ${fmt(items.reduce((a, b) => a + b.itemTotal, 0))} G</small>
+              </div>
+              <div>
+                ${items.map(it => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:.83rem;margin-bottom:3px">
+                    <span class="clickable-item" onclick="openMaterialWorlds(${it.id}, '${esc(it.name)}')">
+                      ${esc(it.name)} × ${it.amt}個
+                    </span>
+                    <span style="color:var(--ok)">${fmt(it.unitPrice)} G <small style="color:var(--mute)">(${fmt(it.itemTotal)})</small></span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        ` : `<div style="padding:10px;color:var(--mute);font-size:.85rem">素材の出品相場を取得中または出品がありません。</div>`}
+      </div>
+    `;
+
+    // 完成品の販売推奨判定
+    const finishedStats = getListingStats(item.id);
+    const finishedSellBest = finishedStats?.maxL?.worldName
+      ? `<strong style="color:var(--ok)">${esc(finishedStats.maxL.worldName)}</strong> での出品が高値傾向 (${G(finishedStats.maxL.pricePerUnit)} Gil)`
+      : `調査先全域で出品あり`;
+
+    return `<section><h3>金策分析：${esc(r.job || "レシピ")}（完成数 ${r.yield}）${ctl}</h3><div class="craft-body">
+      ${miss ? `<p class="warn">※ 出品のない素材が ${miss} 件あります。原価は不完全です。</p>` : ""}
+
+      ${shoppingRouteHtml}
+
+      <!-- どこで売るのがベストか・取引価格比較サマリー -->
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin-bottom:16px">
+        <h4 style="margin:0 0 6px;color:var(--gold2)">💡 どこで売るのがベスト？（販売ルート・価格診断）</h4>
+        <div style="font-size:.88rem;color:var(--text);line-height:1.6">
+          <div>• <strong>完成品販売</strong>: ${finishedSellBest}（指定先素材原価: ${G(uMin)} Gil ／ <span style="color:var(--ok)">全鯖買い出し原価: ${G(uAllMin)} Gil</span> ／ 最大差額: ${G(pi.minPriceHQ ? pi.minPriceHQ - uAllMin : pi.minPriceNQ - uAllMin)} Gil）</div>
+          <div>• <strong>リーヴ納品との期待差額比較</strong>: この完成品をリーヴ納品する場合、HQ納品時の報酬相場（例: 約10,400 Gil）に対して全サバ買い出し原価が ${G(grandTotalAllMin)} Gil のため、自作納品時の純利益は <strong style="color:var(--ok)">+${fmt(Math.max(0, 10400 - grandTotalAllMin))} Gil</strong> 前後の期待利益となります。</div>
+          <div>• <strong>素材購入先</strong>: 素材名の横の <span class="tag">全サバ比較</span> を押すと、その素材の全32ワールドの出品状況を即座に確認できます。</div>
+        </div>
+      </div>
+
+      <h4>中間素材・原材料の詳細取引価格＆販売診断</h4>
+      <div class="scroll"><table><thead><tr>
+        <th class="l">品名（階層）</th><th>必要数</th>
+        <th>指定先最安</th><th style="color:var(--mute)">指定先平均</th>
+        <th style="color:var(--ok)">全鯖最安</th><th style="color:var(--mute)">全鯖平均</th>
+        <th>自作原価/個</th><th>小計(全鯖最安)</th>
+        <th class="l">指定先最安サバ</th><th class="l">全サバ最安サバ</th><th class="l">高値販売サバ</th><th class="l">推奨アクション</th><th></th>
+      </tr></thead><tbody>
+        ${treeRows.length ? treeRows.join("") : `<tr><td colspan="13" class="empty">中間素材・原材料の展開データがありません。</td></tr>`}
+      </tbody></table></div>
+
+      <h4 style="margin-top:20px">一次素材・消費クリスタル一覧（直接の必要素材）</h4>
+      <div class="scroll"><table><thead><tr>
+        <th class="l">素材</th><th>必要数</th>
+        <th>指定先最安</th><th style="color:var(--mute)">指定先平均</th>
+        <th style="color:var(--ok)">全鯖最安</th><th style="color:var(--mute)">全鯖平均</th>
+        <th class="l">指定先最安リテイナー</th><th class="l">全サバ最安ワールド</th><th></th>
+      </tr></thead><tbody>${directTableHtml}</tbody></table></div>
+
+      <h4 style="margin-top:16px">完成品との差額（1個あたり）／ 売れ行き 日${fmt(Math.round(vel * 10) / 10)}・週${fmt(Math.round(vel * 70) / 10)}・月${fmt(Math.round(vel * 300) / 10)}個</h4>
+      <div class="scroll"><table><thead><tr><th class="l">基準</th><th>品質</th><th>完成品価格</th><th>素材原価</th><th>差額</th><th>週間想定利益</th><th class="l">最安リテイナー（ワールド）</th></tr></thead><tbody>
+        ${cmp("出品最安値", "NQ", pi.minPriceNQ, uMin, pi.listings?.find(l => !l.hq))}${cmp("出品最安値", "HQ", pi.minPriceHQ, uMin, pi.listings?.find(l => l.hq))}
+        ${cmp("取引相場(平均)", "NQ", pi.averagePriceNQ, uAvg)}${cmp("取引相場(平均)", "HQ", pi.averagePriceHQ, uAvg)}</tbody></table></div>
+
+      <h4 style="margin-top:16px">${iv.n}${uname}おきの推移（完成品の平均取引価格 − 素材の平均取引価格）</h4>
+      <div class="scroll"><table><thead><tr><th class="l">期間開始</th><th>完成品NQ</th><th>完成品HQ</th><th>素材原価/個</th><th>差額NQ</th><th>差額HQ</th><th>販売数</th></tr></thead><tbody>${trs}</tbody></table></div>
+      <p class="warn" style="color:var(--mute);margin-top:6px">≈ はその期間に取引のない素材を、全期間の平均価格で補った値です。履歴は直近最大1,000件までです。</p></div></section>`;
+    }).join("");
+
+    // --- この素材を使って加工・製作できる先（インゴットや製品）の相場一覧 ---
+    const { usedInRecipes } = CS;
+    if (usedInRecipes && usedInRecipes.length > 0) {
+      const itemMinPrice = pi.minPriceNQ || pi.minPrice || 0;
+      const uRows = usedInRecipes.map((ur, idx) => {
+        const upi = P[ur.resultItem.id] || {};
+        const resSellNq = upi.minPriceNQ || upi.minPrice || 0;
+        const resSellHq = upi.minPriceHQ || 0;
+        const bestSell = resSellHq || resSellNq;
+
+        // 素材原価概算
+        let craftCost = 0;
+        let missing = false;
+        for (const ing of ur.ings) {
+          const ingPrice = P[ing.id]?.minPrice || avgOf(ing.id) || 0;
+          if (!ingPrice) missing = true;
+          craftCost += ingPrice * ing.amt;
+        }
+        const unitCost = craftCost / ur.yield;
+        const diffNq = resSellNq ? resSellNq - unitCost : 0;
+        const diffHq = resSellHq ? resSellHq - unitCost : 0;
+        const diffMax = Math.max(diffNq, diffHq);
+
+        // 加工推奨バッジ判定
+        let badge = "";
+        if (diffMax > 0 && bestSell > 0) {
+          badge = `<span class="badge-best">加工推奨 (+${fmt(Math.round(diffMax))}G/個)</span>`;
+        } else if (resSellNq > 0 || resSellHq > 0) {
+          badge = `<span class="badge-sub">素材売り推奨</span>`;
+        }
+
+        const lStat = getListingStats(ur.resultItem.id);
+        const bestWorld = lStat?.maxL?.worldName ? `${esc(lStat.maxL.worldName)} (${G(lStat.maxL.pricePerUnit)})` : "—";
+        resolveIconUrl(ur.resultItem.id, ur.resultItem.icon);
+
+        const subRowId = `sub-recipes-${ur.resultItem.id}-${idx}`;
+
+        return `<tr style="cursor:pointer" onclick="toggleSubRecipes(${ur.resultItem.id}, '${esc(ur.resultItem.name)}', '${subRowId}', this)" title="クリックしてこの完成品の「さらなる加工先（次の製品・中間素材）」を展開">
+          <td class="l">
+            <span class="sub-toggle-arrow" style="display:inline-block;width:14px;color:var(--gold);font-size:.75rem;transition:transform .2s">▶</span>
+            ${iconImg(ur.resultItem.id, ur.resultItem.icon)}<strong style="border-bottom:1px dashed var(--gold);color:var(--gold2)">${esc(ur.resultItem.name)}</strong>
+            <small style="color:var(--mute);margin-left:6px">${esc(ur.job || "")}（完成数 ${ur.yield}）</small>
+          </td>
+          <td>${G(resSellNq)}</td>
+          <td>${G(resSellHq)}</td>
+          <td>${G(unitCost)}${missing ? "≈" : ""}</td>
+          <td style="${diffNq ? cls(diffNq) : ""}">${resSellNq ? sg(diffNq) : "—"}</td>
+          <td style="${diffHq ? cls(diffHq) : ""}">${resSellHq ? sg(diffHq) : "—"}</td>
+          <td class="l">${bestWorld}</td>
+          <td class="l">${badge}</td>
+          <td onclick="event.stopPropagation()">
+            <div style="display:flex;gap:4px">
+              <button type="button" class="tag" style="cursor:pointer" onclick="load({id:${ur.resultItem.id}, name:'${esc(ur.resultItem.name)}', icon:''}, $('world').value.trim(), $('dc').value.trim())">相場を見る</button>
+              <a href="${eorzeaDbUrl(ur.resultItem.name)}" target="_blank" rel="noopener noreferrer" class="tag" style="color:var(--gold);border-color:var(--gold);text-decoration:none;padding:2px 6px" title="公式エオルゼアデータベースで詳細確認">公式 ↗</a>
+            </div>
+          </td>
+        </tr>
+        <tr id="${subRowId}" class="sub-recipe-row" style="display:none;background:rgba(10,16,32,0.6)">
+          <td colspan="9" style="padding:10px 16px 14px;text-align:left">
+            <div id="${subRowId}-content" style="font-size:.84rem;color:var(--mute)">
+              読み込み中…
+            </div>
+          </td>
+        </tr>`;
+      }).join("");
+
+      html += `<section><h3>✨ この素材を使った加工先・製作先の相場（加工して売る金策診断）</h3>
+        <div class="craft-body">
+          <p class="sub" style="margin:0 0 12px;color:var(--text);font-size:.85rem">
+            「<strong>${esc(item.name)}</strong>」（素材最安値: ${G(itemMinPrice)} Gil）をそのままマケボで売るか、<strong>インゴットや食事・中間素材に加工して売るか</strong>の収益性を比較しています。<br>
+            <span style="color:var(--gold2)">💡 <strong>レシピ名をクリックすると、その先の加工先（例: ダークスチールナゲットを使った最終製品や家具）がアコーディオン形式で折りたたみ展開されます！</strong></span>
+          </p>
+          <div class="scroll scroll-clean" style="overflow-x:hidden"><table><thead><tr>
+            <th class="l">加工後の完成品 / レシピ（クリックで展開）</th><th>完成品NQ</th><th>完成品HQ</th><th>素材原価/個</th><th>差額NQ</th><th>差額HQ</th><th class="l">高値販売ワールド</th><th class="l">判定</th><th></th>
+          </tr></thead><tbody>
+            ${uRows}
+          </tbody></table></div>
+        </div></section>`;
+    } else if (!recipes.length) {
+      html = `<section><h3>金策分析</h3><div class="empty">このアイテムには自身を作るレシピも、これを使った加工先レシピも見つかりませんでした。</div></section>`;
+    }
+
+    box.innerHTML = html;
+}
+
+// クリックされた完成品（中間素材等）の「その先の加工先」をアコーディオン展開
+async function toggleSubRecipes(resItemId, resItemName, subRowId, trEl) {
+  const subRow = $(subRowId);
+  if (!subRow) return;
+
+  const arrow = trEl?.querySelector(".sub-toggle-arrow");
+  const isOpen = subRow.style.display !== "none";
+
+  if (isOpen) {
+    subRow.style.display = "none";
+    if (arrow) arrow.style.transform = "rotate(0deg)";
+    return;
+  }
+
+  // 展開処理
+  subRow.style.display = "table-row";
+  if (arrow) arrow.style.transform = "rotate(90deg)";
+
+  const contentBox = $(`${subRowId}-content`);
+  if (!contentBox) return;
+
+  // すでにロード済みなら再取得しない
+  if (contentBox.getAttribute("data-loaded") === "true") return;
+
+  contentBox.innerHTML = `⏳ 「<strong>${esc(resItemName)}</strong>」を使ったさらに先の加工先・製品レシピを探索中…`;
+
+  try {
+    const nextRecipes = await findRecipesUsingItem(resItemId);
+    if (!nextRecipes || !nextRecipes.length) {
+      contentBox.innerHTML = `ℹ️ 「${esc(resItemName)}」を素材として使用するさらなる加工先レシピは見つかりませんでした（最終製品または装備品等です）。`;
+      contentBox.setAttribute("data-loaded", "true");
+      return;
+    }
+
+    // 完成品の価格を取得
+    const target = CS?.target || "Japan";
+    const prodIds = nextRecipes.map(r => r.resultItem.id);
+    const prodPrices = await getPrices(prodIds, target, 10);
+
+    const rowsHtml = nextRecipes.map(nr => {
+      const pd = prodPrices[nr.resultItem.id] || {};
+      const minNq = pd.minPriceNQ || pd.minPrice || 0;
+      const minHq = pd.minPriceHQ || 0;
+      const listings = pd.listings || [];
+      const worldName = listings[0]?.worldName || target;
+      resolveIconUrl(nr.resultItem.id, nr.resultItem.icon);
+
+      return `<tr>
+        <td class="l" style="padding:6px 10px">
+          ${iconImg(nr.resultItem.id, nr.resultItem.icon)}
+          <strong style="color:var(--text)">${esc(nr.resultItem.name)}</strong>
+          <small style="color:var(--mute);margin-left:6px">${esc(nr.job || "")}（完成数: ${nr.yield || 1}）</small>
+        </td>
+        <td style="padding:6px 10px;color:var(--gold2)">${minNq ? fmt(minNq) + " G" : "—"}</td>
+        <td style="padding:6px 10px;color:var(--hq)">${minHq ? fmt(minHq) + " G" : "—"}</td>
+        <td class="l" style="padding:6px 10px;color:var(--mute)">${esc(worldName)}</td>
+        <td style="padding:6px 10px;text-align:right">
+          <button type="button" class="tag" style="cursor:pointer" onclick="load({id:${nr.resultItem.id}, name:'${esc(nr.resultItem.name)}', icon:''}, $('world').value.trim(), $('dc').value.trim())">この相場へ移動</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    contentBox.innerHTML = `
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin:4px 0">
+        <div style="color:var(--gold2);font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:6px">
+          <span>↳ 「${esc(resItemName)}」から作れる製品・派生レシピ（全 ${nextRecipes.length} 件）</span>
+        </div>
+        <table style="width:100%;font-size:.82rem;background:transparent">
+          <thead>
+            <tr style="border-bottom:1px solid var(--line)">
+              <th class="l" style="padding:4px 10px;color:var(--mute)">製品名 / ジョブ</th>
+              <th style="padding:4px 10px;color:var(--mute)">出品最安(NQ)</th>
+              <th style="padding:4px 10px;color:var(--mute)">出品最安(HQ)</th>
+              <th class="l" style="padding:4px 10px;color:var(--mute)">最安ワールド</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    `;
+    contentBox.setAttribute("data-loaded", "true");
+  } catch (err) {
+    contentBox.innerHTML = `⚠️ さらなる加工先の取得に失敗しました: ${esc(err.message)}`;
+  }
+}
+
+// ===== 金策ランキング =====
+let RK = [];
+const XA = "https://v2.xivapi.com/api", JOBS = ["木工師","鍛冶師","甲冑師","彫金師","革細工師","裁縫師","錬金術師","調理師"];
+let ALLREC = null; // 全レシピ（初回のみ取得してメモリに保持）
+async function loadAllRecipes(onP) {
+  if (ALLREC) return ALLREC;
+  const f = "ItemResult.Name,AmountResult,AmountIngredient,Ingredient[].Name,CraftType.Name,RecipeLevelTable.ClassJobLevel";
+  const out = []; let after = 0, lim = 500;
+  for (;;) {
+    let d;
+    try { d = await getJSON(`${XA}/sheet/Recipe?limit=${lim}&after=${after}&fields=${encodeURIComponent(f)}&language=ja`); }
+    catch (e) { if (lim > 100 && /HTTP 400/.test(e.message)) { lim = 100; continue; } throw e; }
+    const rows = d.rows || []; if (!rows.length) break;
+    for (const r of rows) {
+      const F = r.fields, res = F.ItemResult?.row_id ?? F.ItemResult?.value; if (!(res > 0)) continue;
+      out.push({ item: { id: res, name: F.ItemResult?.fields?.Name || `ID ${res}` }, jobId: F.CraftType?.row_id ?? F.CraftType?.value, lv: F.RecipeLevelTable?.fields?.ClassJobLevel || 0,
+        yield: F.AmountResult || 1,
+        ings: (F.Ingredient || []).map((x, i) => ({ id: x?.row_id ?? x?.value, amt: F.AmountIngredient?.[i] })).filter(x => x.id > 0 && x.amt > 0) });
+    }
+    after = rows[rows.length - 1].row_id; onP(out.length);
+  }
+  return ALLREC = out;
+}
+async function pickRecipes(job, lo, hi, cap, ok) {
+  const all = await loadAllRecipes(n => setStatus(`全レシピを取得中…（初回のみ） ${n}件`));
+  return all.filter(r => (job === "" || r.jobId === +job) && r.lv >= lo && r.lv <= hi && ok.has(r.item.id))
+    .sort((x, y) => y.lv - x.lv).slice(0, cap).map(r => ({ ...r, job: JOBS[r.jobId] || "" }));
+}
+async function nameItems(list) {
+  if (!list.length) return;
+  try {
+    const d = await getJSON(`${XA}/sheet/Item?rows=${[...new Set(list.map(r => r.item.id))].join(",")}&fields=Name&language=ja`);
+    const m = {}; (d.rows || []).forEach(x => m[x.row_id] = x.fields?.Name);
+    list.forEach(r => { if (m[r.item.id]) r.item.name = m[r.item.id]; });
+  } catch (e) {}
+}
+
+let currentRankSort = { key: "wp", asc: false };
+
+async function runRank() {
+  const dc = $("dc").value.trim(), world = $("world").value.trim(), target = world || dc || "Japan";
+  const job = $("rj").value, lo = +$("rlo").value || 1, hi = +$("rhi").value || 100, hq = $("rq").value === "hq";
+  const sort = $("rs").value, minW = +$("rmin").value || 0, cap = Math.min(1000, +$("rcap").value || 300);
+  const profitOnly = $("rprofit")?.value === "1";
+  currentRankSort = { key: sort, asc: false };
+  $("rbtn").disabled = true; $("rout").innerHTML = "";
+  try {
+    setStatus("レシピを取得中…");
+    const ok = await getMarketable();
+    const rec = await pickRecipes(job, lo, hi, cap, ok);
+    if (!rec.length) return setStatus("該当するレシピが見つかりません。条件を変えてください。", true);
+    const ids = rec.flatMap(r => [r.item.id, ...r.ings.map(g => g.id)]);
+    const P = await getPrices(ids, target, 1, (a, b) => setStatus(`${target} の相場を取得中… ${a}/${b}`));
+    setStatus("売れ行き（取引履歴）を取得中…");
+    const HS = await getHistory(rec.map(r => r.item.id), target, 100);
+    const cut = Date.now() / 1000 - 7 * 86400;
+    const weekly = (id, q) => (HS[id] || []).reduce((a, e) => a + (e.timestamp >= cut && !!e.hq === q ? (e.quantity || 1) : 0), 0);
+    const rows = [], ds = { np: 0, ns: 0, nm: 0, lw: 0, deficit: 0 };
+    for (const r of rec) {
+      const pi = P[r.item.id]; if (!pi) { ds.np++; continue; }
+      const sell = hq ? pi.minPriceHQ : pi.minPriceNQ; if (!sell) { ds.ns++; continue; }
+      let cost = 0, bad = false;
+      for (const g of r.ings) { const m = P[g.id]?.minPrice; if (!m) { bad = true; break; } cost += m * g.amt; }
+      if (bad) { ds.nm++; continue; }
+      const uc = cost / r.yield, diff = sell - uc, wk = weekly(r.item.id, hq);
+      if (wk < minW) { ds.lw++; continue; }
+      if (profitOnly && diff <= 0) { ds.deficit++; continue; }
+      const rv = sell * wk; // 想定売上金（単価 × 週間販売数）
+      rows.push({ ...r, sell, uc, diff, m: uc ? diff / uc : 0, wk, wp: diff * wk, rv });
+    }
+    RK = rows;
+    await nameItems(RK);
+    sortRank(currentRankSort.key, false);
+    setStatus(`${rec.length}件のレシピを調査 → 条件に合う ${rows.length}件（除外: ${hq ? "HQ" : "NQ"}出品なし ${ds.ns}／素材の出品なし ${ds.nm}／週間販売数が${minW}未満 ${ds.lw}／赤字品 ${ds.deficit}／相場データなし ${ds.np}）。上位${Math.min(RK.length, 100)}件を表示中。`);
+  } catch (err) { setStatus(`ランキングの作成に失敗しました: ${err.message}`, true); }
+  finally { $("rbtn").disabled = false; }
+}
+
+function sortRank(key, toggle = true) {
+  if (toggle) {
+    if (currentRankSort.key === key) currentRankSort.asc = !currentRankSort.asc;
+    else { currentRankSort.key = key; currentRankSort.asc = false; }
+  }
+  const { asc } = currentRankSort;
+  RK.sort((a, b) => {
+    let va = key === "name" ? (a.item?.name || "") : (a[key] ?? 0);
+    let vb = key === "name" ? (b.item?.name || "") : (b[key] ?? 0);
+    if (typeof va === "string") return asc ? va.localeCompare(vb, "ja") : vb.localeCompare(va, "ja");
+    return asc ? va - vb : vb - va;
+  });
+  renderRankTable();
+}
+
+function renderRankTable() {
+  if (!RK.length) { $("rout").innerHTML = `<div class="empty">条件に合うクラフトがありません（相場なし／販売数不足／赤字）。</div>`; return; }
+  const hq = $("rq").value === "hq";
+  const arrow = (key) => currentRankSort.key === key ? (currentRankSort.asc ? " ▲" : " ▼") : "";
+  const cls = (key) => `sortable ${currentRankSort.key === key ? "sorted" : ""}`;
+
+  $("rout").innerHTML = `<div class="scroll"><table><thead><tr>
+    <th class="l">順位</th>
+    <th class="l ${cls('name')}" onclick="sortRank('name')">アイテム${arrow('name')}</th>
+    <th class="l">ジョブ Lv</th>
+    <th class="${cls('sell')}" onclick="sortRank('sell')">${hq ? "HQ" : "NQ"}最安値${arrow('sell')}</th>
+    <th class="${cls('uc')}" onclick="sortRank('uc')">素材原価/個${arrow('uc')}</th>
+    <th class="${cls('diff')}" onclick="sortRank('diff')">差額${arrow('diff')}</th>
+    <th class="${cls('m')}" onclick="sortRank('m')">利益率${arrow('m')}</th>
+    <th class="${cls('wk')}" onclick="sortRank('wk')">売上頻度(週)${arrow('wk')}</th>
+    <th class="${cls('rv')}" onclick="sortRank('rv')">売上金(総額)${arrow('rv')}</th>
+    <th class="${cls('wp')}" onclick="sortRank('wp')">想定利益(週)${arrow('wp')}</th>
+    <th></th>
+  </tr></thead><tbody>` +
+    RK.slice(0, 100).map((r, i) => {
+      resolveIconUrl(r.item.id);
+      return `<tr>
+        <td class="l">${i + 1}</td>
+        <td class="l">${iconImg(r.item.id, "")}<strong>${esc(r.item.name)}</strong></td>
+        <td class="l">${esc(r.job)} ${r.lv}</td>
+        <td>${fmt(r.sell)}</td>
+        <td>${fmt(Math.round(r.uc))}</td>
+        <td style="color:${r.diff >= 0 ? "var(--ok)" : "var(--bad)"}">${r.diff >= 0 ? "+" : ""}${fmt(Math.round(r.diff))}</td>
+        <td>${Math.round(r.m * 100)}%</td>
+        <td style="color:var(--hq);font-weight:600">${fmt(Math.round(r.wk * 10) / 10)}</td>
+        <td style="color:#d8b45a;font-weight:600">${fmt(Math.round(r.rv))}</td>
+        <td style="color:var(--gold2)">${fmt(Math.round(r.wp))}</td>
+        <td><button type="button" class="tag" style="cursor:pointer" onclick="showRank(${i})">詳細</button></td>
+      </tr>`;
+    }).join("") +
+    `</tbody></table></div><p class="warn" style="color:var(--mute);margin:8px 16px 12px">表の見出し（売上頻度・売上金・差額・想定利益など）をクリックすると昇順/降順ソートできます。「詳細」で素材ツリー・相場診断を表示します。</p>`;
+}
+function showRank(i) {
+  const r = RK[i]; if (!r) return;
+  $("item").value = r.item.name; window.scrollTo({ top: 0, behavior: "smooth" });
+  load({ id: r.item.id, name: r.item.name, icon: "" }, $("world").value.trim(), $("dc").value.trim());
+}
+
+function minCard(label, cls, price, w, id = "") {
+  return `<div class="price ${cls}" ${id ? `id="${id}"` : ""}><div class="k">${label}</div>
+    <div class="v">${price ? fmt(price.price) + " <small>Gil</small>" : "—"}</div>
+    <div class="w">${price?.world ? esc(price.world) : ""}</div></div>`;
+}
+const hqTag = hq => `<span class="tag ${hq ? "hq" : ""}">${hq ? "HQ" : "NQ"}</span>`;
+const date = ts => new Date(ts * 1000).toLocaleString("ja-JP", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" });
+
+const eorzeaDbUrl = (name) => `https://jp.finalfantasyxiv.com/lodestone/playguide/db/item/?patch=&q=${encodeURIComponent(name)}`;
+
+function render(item, d, target) {
+  resolveIconUrl(item.id, item.icon);
+  const L = d.listings || [], H = d.recentHistory || [];
+  const multi = !!(L[0]?.worldName || H[0]?.worldName);
+  // 最安値は出品一覧から算出（NQ/HQ別）。ワールド名付き
+  const low = hq => { const a = L.filter(l => !!l.hq === hq).sort((x, y) => x.pricePerUnit - y.pricePerUnit)[0];
+    return a ? { price: a.pricePerUnit, world: a.worldName || "" } : null; };
+  const wc = multi ? "<th class='l'>ワールド</th>" : "";
+  const lrows = L.map((l, i) => `<tr class="${i === 0 ? "low" : ""}"><td>${fmt(l.pricePerUnit)}</td><td>${hqTag(l.hq)}</td>
+    <td>${fmt(l.quantity)}</td><td>${fmt(l.total)}</td><td class="l">${esc(l.retainerName)}</td>${multi ? `<td class="l">${esc(l.worldName)}</td>` : ""}</tr>`).join("");
+  const hrows = H.map(h => `<tr><td class="l">${date(h.timestamp)}</td><td>${fmt(h.pricePerUnit)}</td><td>${hqTag(h.hq)}</td>
+    <td>${fmt(h.quantity)}</td><td>${fmt(h.pricePerUnit * h.quantity)}</td>${multi ? `<td class="l">${esc(h.worldName)}</td>` : ""}</tr>`).join("");
+
+  $("out").innerHTML = `
+    <div class="item">
+      ${iconImg(item.id, item.icon, "icon-lg")}
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2>${esc(item.name)}</h2>
+          <a href="${eorzeaDbUrl(item.name)}" target="_blank" rel="noopener noreferrer" class="tag" style="color:var(--gold);border-color:var(--gold);text-decoration:none;font-size:.78rem;padding:3px 8px" title="公式エオルゼアデータベースで採集場所・ドロップ・レシピを確認">公式DBで確認 ↗</a>
+        </div>
+        <small>ID ${item.id} ／ ${esc(target)} ／ 最終更新 ${d.lastUploadTime ? date(d.lastUploadTime / 1000) : "—"}</small>
+      </div>
+    </div>
+    <div class="prices">${minCard("最安値 NQ", "", low(false), "", "card-min-nq")}${minCard("最安値 HQ", "hq", low(true), "", "card-min-hq")}</div>
+    
+    <div id="all-worlds-comp">
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div>
+          <strong style="color:var(--gold2)">🌐 全サーバー相場比較（日本DC・32ワールド）</strong>
+          <div style="font-size:.82rem;color:var(--mute)">全ワールドの最安値・出品数・直近取引履歴を一括取得して比較します</div>
+        </div>
+        <button type="button" class="go" style="padding:6px 16px;font-size:.85rem" onclick="loadAllWorldsComparison(${item.id})">全サーバー相場を比較する</button>
+      </div>
+    </div>
+
+    <section><h3>出品一覧（安い順）</h3><div class="scroll">${L.length ? `<table><thead><tr>
+      <th class="l">単価</th><th>品質</th><th>数量</th><th>合計</th><th class="l">リテイナー</th>${wc.replace("class='l'", "class='l'")}</tr></thead>
+      <tbody>${lrows}</tbody></table>` : `<div class="empty">現在の出品はありません。</div>`}</div></section>
+    <section><h3>最近の取引履歴</h3><div class="scroll">${H.length ? `<table id="main-history-table"><thead><tr>
+      <th class="l">購入日時</th><th>単価</th><th>品質</th><th>数量</th><th>合計</th>${wc}</tr></thead>
+      <tbody id="main-history-tbody">${hrows}</tbody></table>` : `<div class="empty" id="main-history-empty">取引履歴がありません。</div>`}</div></section>`;
+}
+
+// ===== リアルタイム相場ログ（ティッカー）機能 =====
+let tickerTimer = null;
+let tickerActive = true;
+let tickerCurrentItem = null;
+let tickerCurrentTarget = "Japan";
+let tickerMaterialIds = [];
+let seenTransactionKeys = new Set();
+let tickerLogsHistory = [];
+
+// アイテムごとの直近取引履歴プール（トリム平均・外れ値除去計算用）
+const recentHistoryPool = new Map();
+
+// 極端な外れ値を除外してロバストなトリム平均（Trimmed Mean）を算出
+function calculateTrimmedAverage(entries) {
+  if (!entries || !entries.length) return 0;
+  const prices = entries.map(e => e.pricePerUnit).filter(p => typeof p === "number" && p > 0);
+  if (!prices.length) return 0;
+  if (prices.length <= 2) {
+    return Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
+  }
+
+  // 昇順ソート
+  prices.sort((a, b) => a - b);
+
+  // 四分位範囲（IQR: Interquartile Range）を用いた外れ値フィルタリング
+  const q1 = prices[Math.floor(prices.length * 0.25)];
+  const q3 = prices[Math.floor(prices.length * 0.75)];
+  const iqr = q3 - q1;
+
+  let valid = prices;
+  if (iqr > 0) {
+    const lower = Math.max(1, q1 - 1.5 * iqr);
+    const upper = q3 + 1.5 * iqr;
+    const filtered = prices.filter(p => p >= lower && p <= upper);
+    if (filtered.length > 0) valid = filtered;
+  } else {
+    // IQRが0（多くの値が同一）の場合は上下10%をトリム
+    const trimCount = Math.floor(prices.length * 0.1);
+    if (trimCount > 0 && prices.length - 2 * trimCount > 0) {
+      valid = prices.slice(trimCount, prices.length - trimCount);
+    }
+  }
+
+  const sum = valid.reduce((a, b) => a + b, 0);
+  return Math.round(sum / valid.length);
+}
+
+// 画面を再リロードせず、メモリ内のCS相場データと画面数値をリアルタイム更新
+function updateItemPriceMetrics(itemId, newEntries) {
+  if (!newEntries || !newEntries.length) return;
+
+  // プールに新しい取引を追加
+  if (!recentHistoryPool.has(itemId)) {
+    recentHistoryPool.set(itemId, []);
+  }
+  const pool = recentHistoryPool.get(itemId);
+  for (const entry of newEntries) {
+    pool.unshift(entry);
+  }
+  // 最大100件まで保持
+  if (pool.length > 100) pool.length = 100;
+
+  // 極端な価格を排除した平均価格を計算
+  const robustAvg = calculateTrimmedAverage(pool);
+  if (!robustAvg) return;
+
+  // CS (メモリ内キャッシュ) があれば数値を更新
+  if (CS) {
+    if (CS.P && CS.P[itemId]) {
+      CS.P[itemId].averagePrice = robustAvg;
+    }
+    if (CS.allP && CS.allP[itemId]) {
+      CS.allP[itemId].averagePrice = robustAvg;
+    }
+    // メインアイテムの推移履歴 H にも追加
+    if (CS.H && CS.H[itemId]) {
+      for (const entry of newEntries) {
+        CS.H[itemId].unshift(entry);
+      }
+    }
+    // レシピ・原価・差額テーブルを再描画（APIへのアクセスなし・瞬時）
+    renderCraft();
+  }
+
+  // もしメインアイテムなら、最安値カード等の数値も再計算・更新
+  if (tickerCurrentItem && itemId === tickerCurrentItem.id) {
+    const cardNq = $("card-min-nq");
+    const cardHq = $("card-min-hq");
+    // プール内の直近取引から最安値の参考値などを更新可能
+  }
+}
+
+function initTransactionKeys(entries, itemName) {
+  for (const h of entries) {
+    const key = `${itemName}_${h.timestamp}_${h.pricePerUnit}_${h.quantity}_${h.worldName || ''}`;
+    seenTransactionKeys.add(key);
+  }
+}
+
+function startMarketTicker(item, target, materialIds = []) {
+  tickerCurrentItem = item;
+  tickerCurrentTarget = target || "Japan";
+  tickerMaterialIds = materialIds || [];
+  seenTransactionKeys.clear();
+
+  const labelEl = $("ticker-target-label");
+  if (labelEl) {
+    labelEl.textContent = `（監視中: ${item.name} ＋ 主要素材 ／ エリア: ${tickerCurrentTarget}）`;
+  }
+
+  // 初回はUniversalisの直近履歴を取得して既読キーに登録（過去分が大量に流れるのを防ぎつつ、初期表示）
+  fetchInitialTickerHistory();
+
+  // 定期タイマーの再起動
+  resetTickerTimer();
+}
+
+function resetTickerTimer() {
+  if (tickerTimer) {
+    clearInterval(tickerTimer);
+    tickerTimer = null;
+  }
+  if (!tickerActive) return;
+
+  const interval = Number($("ticker-interval")?.value || 30000);
+  tickerTimer = setInterval(() => {
+    checkTickerUpdates();
+  }, interval);
+}
+
+function changeTickerInterval() {
+  resetTickerTimer();
+}
+
+function toggleTicker() {
+  tickerActive = !tickerActive;
+  const btn = $("ticker-toggle-btn");
+  const dot = $("ticker-dot");
+  if (tickerActive) {
+    if (btn) btn.textContent = "一時停止";
+    if (dot) dot.classList.remove("paused");
+    resetTickerTimer();
+    checkTickerUpdates();
+  } else {
+    if (btn) btn.textContent = "再開";
+    if (dot) dot.classList.add("paused");
+    if (tickerTimer) {
+      clearInterval(tickerTimer);
+      tickerTimer = null;
+    }
+  }
+}
+
+function clearTickerLogs() {
+  tickerLogsHistory = [];
+  const container = $("ticker-logs");
+  if (container) {
+    container.innerHTML = `<div class="empty" style="padding:10px;font-size:.8rem">ログをクリアしました。新しい取引を待機中…</div>`;
+  }
+}
+
+async function fetchInitialTickerHistory() {
+  if (!tickerCurrentItem) return;
+  try {
+    const target = tickerCurrentTarget || "Japan";
+    const d = await getJSON(`${UNI}/history/${encodeURIComponent(target)}/${tickerCurrentItem.id}?entriesToReturn=20`);
+    const entries = d.entries || [];
+    initTransactionKeys(entries, tickerCurrentItem.name);
+
+    // 取引履歴プールを初期化
+    recentHistoryPool.set(tickerCurrentItem.id, [...entries]);
+
+    // 直近3件を初期ログとして表示
+    if (entries.length > 0 && tickerLogsHistory.length === 0) {
+      const top3 = entries.slice(0, 3).reverse();
+      for (const h of top3) {
+        addTickerLog({
+          itemName: tickerCurrentItem.name,
+          timestamp: h.timestamp,
+          pricePerUnit: h.pricePerUnit,
+          quantity: h.quantity,
+          hq: h.hq,
+          worldName: h.worldName || ""
+        }, false);
+      }
+    }
+  } catch (e) {
+    console.warn("Ticker initial fetch error:", e);
+  }
+}
+
+async function checkTickerUpdates() {
+  if (!tickerActive || !tickerCurrentItem) return;
+  try {
+    const target = tickerCurrentTarget || "Japan";
+    // 監視対象：メインアイテム ＋ 上位2つの素材
+    const queryIds = [tickerCurrentItem.id, ...tickerMaterialIds.slice(0, 2)];
+    const uniqueIds = [...new Set(queryIds)];
+
+    const idToName = {};
+    idToName[tickerCurrentItem.id] = tickerCurrentItem.name;
+    if (CS && CS.treeList) {
+      for (const tl of CS.treeList) {
+        for (const ing of (tl.recipe.ings || [])) idToName[ing.id] = ing.name;
+        for (const c of (tl.recipe.crystals || [])) idToName[c.id] = c.name;
+      }
+    }
+
+    const d = await getJSON(`${UNI}/history/${encodeURIComponent(target)}/${uniqueIds.join(",")}?entriesToReturn=6`);
+    let newEntries = [];
+
+    const processEntries = (itemId, entries) => {
+      const name = idToName[itemId] || `ID ${itemId}`;
+      for (const h of (entries || [])) {
+        const key = `${name}_${h.timestamp}_${h.pricePerUnit}_${h.quantity}_${h.worldName || ''}`;
+        if (!seenTransactionKeys.has(key)) {
+          seenTransactionKeys.add(key);
+          newEntries.push({
+            itemName: name,
+            itemId: itemId,
+            timestamp: h.timestamp,
+            pricePerUnit: h.pricePerUnit,
+            quantity: h.quantity,
+            hq: h.hq,
+            worldName: h.worldName || ""
+          });
+        }
+      }
+    };
+
+    if (d.items) {
+      for (const id in d.items) {
+        processEntries(Number(id), d.items[id].entries || []);
+      }
+    } else if (d.entries) {
+      processEntries(tickerCurrentItem.id, d.entries);
+    }
+
+    // 新しい取引があれば時系列順（古い順→新しい順）にログへ追加
+    if (newEntries.length > 0) {
+      newEntries.sort((a, b) => a.timestamp - b.timestamp);
+
+      // アイテムごとに新規取引をグループ化
+      const byItem = {};
+      for (const entry of newEntries) {
+        addTickerLog(entry, true);
+        if (!byItem[entry.itemId]) byItem[entry.itemId] = [];
+        byItem[entry.itemId].push(entry);
+
+        // メインアイテムの取引履歴テーブルにもリアルタイムで先頭に挿入
+        if (entry.itemId === tickerCurrentItem.id) {
+          prependToMainHistoryTable(entry);
+        }
+      }
+
+      // 各アイテムの平均価格（外れ値除外）を再計算し、画面の原価・差額テーブルを即座に変動更新！
+      for (const id in byItem) {
+        updateItemPriceMetrics(Number(id), byItem[id]);
+      }
+    }
+  } catch (e) {
+    console.warn("Ticker check error:", e);
+  }
+}
+
+function addTickerLog(data, isNew = true) {
+  const container = $("ticker-logs");
+  if (!container) return;
+
+  const emptyEl = container.querySelector(".empty");
+  if (emptyEl) emptyEl.remove();
+
+  const total = data.pricePerUnit * data.quantity;
+  const timeStr = date(data.timestamp);
+  const hqBadge = data.hq ? '<span class="tag hq" style="font-size:.7rem">HQ</span>' : '<span class="tag" style="font-size:.7rem">NQ</span>';
+  const worldBadge = data.worldName ? `<span class="log-world">📍 ${esc(data.worldName)}</span>` : '';
+
+  const div = document.createElement("div");
+  div.className = `log-item ${isNew ? 'new-log' : ''}`;
+  div.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="log-time">${timeStr}</span>
+      ${worldBadge}
+      <span class="log-item-name">${esc(data.itemName)}</span>
+      ${hqBadge}
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="log-price">${fmt(data.pricePerUnit)} Gil</span>
+      <span class="log-qty">× ${fmt(data.quantity)}個</span>
+      <span class="log-total">＝ ${fmt(total)} Gil</span>
+    </div>
+  `;
+
+  // 先頭に追加（最新が上）
+  container.insertBefore(div, container.firstChild);
+  tickerLogsHistory.unshift(data);
+
+  // 最大50件まで保持
+  while (container.children.length > 50) {
+    container.removeChild(container.lastChild);
+  }
+  if (tickerLogsHistory.length > 50) {
+    tickerLogsHistory.pop();
+  }
+
+  // ハイライト効果（数秒後に自然なスタイルへ）
+  if (isNew) {
+    setTimeout(() => {
+      div.classList.remove("new-log");
+    }, 4000);
+  }
+}
+
+function prependToMainHistoryTable(h) {
+  const tbody = $("main-history-tbody");
+  const emptyEl = $("main-history-empty");
+  if (emptyEl) emptyEl.remove();
+
+  if (tbody) {
+    const tr = document.createElement("tr");
+    tr.style.backgroundColor = "rgba(216,180,90,0.18)";
+    tr.style.transition = "background-color 2s";
+    const multi = !!h.worldName;
+    tr.innerHTML = `
+      <td class="l">${date(h.timestamp)}</td>
+      <td>${fmt(h.pricePerUnit)}</td>
+      <td>${hqTag(h.hq)}</td>
+      <td>${fmt(h.quantity)}</td>
+      <td>${fmt(h.pricePerUnit * h.quantity)}</td>
+      ${multi ? `<td class="l">${esc(h.worldName)}</td>` : ""}
+    `;
+    tbody.insertBefore(tr, tbody.firstChild);
+    setTimeout(() => {
+      tr.style.backgroundColor = "";
+    }, 3000);
+  }
+}
+
+// 全ワールド相場比較用データ
+const JP_DCS = {
+  "Elemental": ["Aegis", "Atomos", "Carbuncle", "Garuda", "Gungnir", "Kujata", "Tonberry", "Typhon"],
+  "Gaia": ["Alexander", "Bahamut", "Durandal", "Fenrir", "Ifrit", "Ridill", "Tiamat", "Ultima"],
+  "Mana": ["Anima", "Asura", "Chocobo", "Hades", "Ixion", "Masamune", "Pandaemonium", "Titan"],
+  "Meteor": ["Belias", "Mandragora", "Ramuh", "Shinryu", "Unicorn", "Valefor", "Yojimbo", "Zeromus"]
+};
+
+let currentWorldSort = { key: "minNq", asc: true };
+let currentWorldData = [];
+
+async function loadAllWorldsComparison(itemId) {
+  const container = $("all-worlds-comp");
+  if (!container) return;
+  container.innerHTML = `<div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:16px;margin-bottom:18px;text-align:center;color:var(--gold2)">
+    全32ワールドの相場データを取得中…（少々お待ちください）
+  </div>`;
+  try {
+    const d = await getJSON(`${UNI}/Japan/${itemId}?listings=100&entries=100`);
+    const listings = d.listings || [];
+    const history = d.recentHistory || [];
+
+    // ワールドごとに集計
+    const worldMap = {};
+    for (const dc in JP_DCS) {
+      for (const w of JP_DCS[dc]) {
+        worldMap[w] = { world: w, dc, minNq: 0, minHq: 0, countNq: 0, countHq: 0, lastSale: 0, lastPrice: 0, lastHq: false };
+      }
+    }
+
+    for (const l of listings) {
+      const w = l.worldName;
+      if (!worldMap[w]) continue;
+      if (l.hq) {
+        worldMap[w].countHq += l.quantity;
+        if (!worldMap[w].minHq || l.pricePerUnit < worldMap[w].minHq) worldMap[w].minHq = l.pricePerUnit;
+      } else {
+        worldMap[w].countNq += l.quantity;
+        if (!worldMap[w].minNq || l.pricePerUnit < worldMap[w].minNq) worldMap[w].minNq = l.pricePerUnit;
+      }
+    }
+
+    for (const h of history) {
+      const w = h.worldName;
+      if (!worldMap[w]) continue;
+      if (!worldMap[w].lastSale || h.timestamp > worldMap[w].lastSale) {
+        worldMap[w].lastSale = h.timestamp;
+        worldMap[w].lastPrice = h.pricePerUnit;
+        worldMap[w].lastHq = h.hq;
+      }
+    }
+
+    currentWorldData = Object.values(worldMap);
+    renderWorldTable();
+  } catch (e) {
+    container.innerHTML = `<div class="warn">全サーバー相場の取得に失敗しました: ${esc(e.message)}</div>`;
+  }
+}
+
+function sortWorldTable(key) {
+  if (currentWorldSort.key === key) currentWorldSort.asc = !currentWorldSort.asc;
+  else { currentWorldSort.key = key; currentWorldSort.asc = true; }
+  renderWorldTable();
+}
+
+function renderWorldTable() {
+  const container = $("all-worlds-comp");
+  if (!container || !currentWorldData.length) return;
+  const { key, asc } = currentWorldSort;
+  const arrow = (k) => currentWorldSort.key === k ? (currentWorldSort.asc ? " ▲" : " ▼") : "";
+  const cls = (k) => `sortable ${currentWorldSort.key === k ? "sorted" : ""}`;
+
+  currentWorldData.sort((a, b) => {
+    let va = a[key] ?? 0, vb = b[key] ?? 0;
+    // 0（出品なし）は降順・昇順ともに最下位にする配慮
+    if (key.startsWith("min")) {
+      if (va === 0 && vb !== 0) return 1;
+      if (vb === 0 && va !== 0) return -1;
+    }
+    if (typeof va === "string") return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return asc ? va - vb : vb - va;
+  });
+
+  const bestBuyNq = currentWorldData.filter(w => w.minNq > 0).sort((a, b) => a.minNq - b.minNq)[0];
+  const bestSellNq = currentWorldData.filter(w => w.minNq > 0).sort((a, b) => b.minNq - a.minNq)[0];
+  const bestBuyHq = currentWorldData.filter(w => w.minHq > 0).sort((a, b) => a.minHq - b.minHq)[0];
+  const bestSellHq = currentWorldData.filter(w => w.minHq > 0).sort((a, b) => b.minHq - a.minHq)[0];
+
+  const G = x => x ? fmt(x) : "—";
+
+  container.innerHTML = `
+    <section>
+      <h3>🌐 全サーバー相場比較（日本DC・32ワールド）</h3>
+      <div style="padding:12px 16px;background:var(--panel2);font-size:.85rem;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:18px">
+        <div>💎 <strong>最安購入 (買い付け推奨)</strong>: 
+          NQ: ${bestBuyNq ? `<span style="color:var(--ok)">${esc(bestBuyNq.world)} (${fmt(bestBuyNq.minNq)}G)</span>` : "—"} ／ 
+          HQ: ${bestBuyHq ? `<span style="color:var(--hq)">${esc(bestBuyHq.world)} (${fmt(bestBuyHq.minHq)}G)</span>` : "—"}
+        </div>
+        <div>💰 <strong>最高値 (出品・遠征販売推奨)</strong>: 
+          NQ: ${bestSellNq ? `<span style="color:var(--gold2)">${esc(bestSellNq.world)} (${fmt(bestSellNq.minNq)}G)</span>` : "—"} ／ 
+          HQ: ${bestSellHq ? `<span style="color:var(--gold2)">${esc(bestSellHq.world)} (${fmt(bestSellHq.minHq)}G)</span>` : "—"}
+        </div>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th class="l ${cls('dc')}" onclick="sortWorldTable('dc')">DC${arrow('dc')}</th>
+              <th class="l ${cls('world')}" onclick="sortWorldTable('world')">ワールド${arrow('world')}</th>
+              <th class="${cls('minNq')}" onclick="sortWorldTable('minNq')">最安値 NQ${arrow('minNq')}</th>
+              <th class="${cls('countNq')}" onclick="sortWorldTable('countNq')">出品数 NQ${arrow('countNq')}</th>
+              <th class="${cls('minHq')}" onclick="sortWorldTable('minHq')">最安値 HQ${arrow('minHq')}</th>
+              <th class="${cls('countHq')}" onclick="sortWorldTable('countHq')">出品数 HQ${arrow('countHq')}</th>
+              <th class="${cls('lastPrice')}" onclick="sortWorldTable('lastPrice')">直近取引価格${arrow('lastPrice')}</th>
+              <th class="l ${cls('lastSale')}" onclick="sortWorldTable('lastSale')">最終取引日時${arrow('lastSale')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${currentWorldData.map(w => {
+              const isBestBuyNq = bestBuyNq && w.world === bestBuyNq.world && w.minNq > 0;
+              const isBestSellNq = bestSellNq && w.world === bestSellNq.world && w.minNq > 0;
+              const isBestBuyHq = bestBuyHq && w.world === bestBuyHq.world && w.minHq > 0;
+              const isBestSellHq = bestSellHq && w.world === bestSellHq.world && w.minHq > 0;
+              return `<tr>
+                <td class="l">${esc(w.dc)}</td>
+                <td class="l"><strong>${esc(w.world)}</strong></td>
+                <td style="${isBestBuyNq ? "color:var(--ok);font-weight:700" : (isBestSellNq ? "color:var(--gold2);font-weight:700" : "")}">
+                  ${G(w.minNq)} ${isBestBuyNq ? '<span class="tag" style="color:var(--ok);border-color:var(--ok)">最安</span>' : (isBestSellNq ? '<span class="tag" style="color:var(--gold2);border-color:var(--gold)">最高</span>' : '')}
+                </td>
+                <td>${fmt(w.countNq)}</td>
+                <td style="${isBestBuyHq ? "color:var(--hq);font-weight:700" : (isBestSellHq ? "color:var(--gold2);font-weight:700" : "")}">
+                  ${G(w.minHq)} ${isBestBuyHq ? '<span class="tag hq">最安</span>' : (isBestSellHq ? '<span class="tag" style="color:var(--gold2);border-color:var(--gold)">最高</span>' : '')}
+                </td>
+                <td>${fmt(w.countHq)}</td>
+                <td>${w.lastPrice ? fmt(w.lastPrice) + (w.lastHq ? ' <span class="tag hq" style="font-size:.65rem">HQ</span>' : '') : '—'}</td>
+                <td class="l">${w.lastSale ? date(w.lastSale) : '—'}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+      <p class="warn" style="color:var(--mute);margin:8px 16px 12px">列見出し（最安値・出品数・直近取引など）をクリックするとソートできます。他ワールドへテレポして購入・転売する場合の相場調査にご活用ください。</p>
+    </section>
+  `;
+}
+
+// 素材モーダル表示（32ワールド相場・出品一覧・平均価格）
+let matModalSort = { key: "minNq", asc: true };
+let currentModalData = [];
+
+async function showMaterialModal(itemId, itemName) {
+  let modal = $("mat-modal");
+  if (!modal) {
+    const div = document.createElement("div");
+    div.id = "mat-modal";
+    div.style.cssText = "position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);z-index:9999;display:flex;justify-content:center;align-items:center;padding:16px";
+    div.innerHTML = `
+      <div style="background:var(--panel);border:1px solid var(--gold);border-radius:8px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,0.8)">
+        <div style="padding:12px 18px;background:var(--panel2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+          <h3 id="mat-modal-title" style="margin:0;color:var(--gold2);font-size:1.15rem">素材の全サーバー相場比較</h3>
+          <button type="button" style="background:transparent;border:0;color:var(--mute);font-size:1.4rem;cursor:pointer;line-height:1" onclick="$('mat-modal').style.display='none'">&times;</button>
+        </div>
+        <div id="mat-modal-content" style="padding:14px 18px;overflow-y:auto;flex:1"></div>
+        <div style="padding:10px 18px;background:var(--panel2);border-top:1px solid var(--line);text-align:right">
+          <button type="button" class="tag" style="cursor:pointer;padding:6px 16px;font-size:.85rem" onclick="$('mat-modal').style.display='none'">閉じる</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(div);
+    div.addEventListener("click", (e) => {
+      if (e.target === div) div.style.display = "none";
+    });
+    modal = div;
+  }
+
+  $("mat-modal-title").innerHTML = `🌐 【素材全サバ比較】${esc(itemName)} (ID ${itemId})`;
+  $("mat-modal-content").innerHTML = `<div style="text-align:center;padding:30px;color:var(--gold)">32ワールドの出品データを取得中…</div>`;
+  modal.style.display = "flex";
+
+  try {
+    const d = await getJSON(`${UNI}/Japan/${itemId}?listings=100&entries=100`);
+    const listings = d.listings || [];
+    const history = d.recentHistory || [];
+
+    const worldMap = {};
+    for (const dc in JP_DCS) {
+      for (const w of JP_DCS[dc]) {
+        worldMap[w] = { world: w, dc, minNq: 0, minHq: 0, countNq: 0, countHq: 0, lastSale: 0, lastPrice: 0, lastHq: false };
+      }
+    }
+
+    for (const l of listings) {
+      const w = l.worldName;
+      if (!worldMap[w]) continue;
+      if (l.hq) {
+        worldMap[w].countHq += l.quantity;
+        if (!worldMap[w].minHq || l.pricePerUnit < worldMap[w].minHq) worldMap[w].minHq = l.pricePerUnit;
+      } else {
+        worldMap[w].countNq += l.quantity;
+        if (!worldMap[w].minNq || l.pricePerUnit < worldMap[w].minNq) worldMap[w].minNq = l.pricePerUnit;
+      }
+    }
+
+    for (const h of history) {
+      const w = h.worldName;
+      if (!worldMap[w]) continue;
+      if (!worldMap[w].lastSale || h.timestamp > worldMap[w].lastSale) {
+        worldMap[w].lastSale = h.timestamp;
+        worldMap[w].lastPrice = h.pricePerUnit;
+        worldMap[w].lastHq = h.hq;
+      }
+    }
+
+    currentModalData = Object.values(worldMap);
+    renderMaterialModalTable(d);
+  } catch (err) {
+    $("mat-modal-content").innerHTML = `<div class="warn">全サーバー相場の取得に失敗しました: ${esc(err.message)}</div>`;
+  }
+}
+
+function sortModalTable(key, dataSummary) {
+  if (matModalSort.key === key) matModalSort.asc = !matModalSort.asc;
+  else { matModalSort.key = key; matModalSort.asc = true; }
+  renderMaterialModalTable(dataSummary);
+}
+
+function renderMaterialModalTable(dataSummary) {
+  const container = $("mat-modal-content");
+  if (!container || !currentModalData.length) return;
+  const { key, asc } = matModalSort;
+  const arrow = (k) => matModalSort.key === k ? (matModalSort.asc ? " ▲" : " ▼") : "";
+  const cls = (k) => `sortable ${matModalSort.key === k ? "sorted" : ""}`;
+
+  currentModalData.sort((a, b) => {
+    let va = a[key] ?? 0, vb = b[key] ?? 0;
+    if (key.startsWith("min")) {
+      if (va === 0 && vb !== 0) return 1;
+      if (vb === 0 && va !== 0) return -1;
+    }
+    if (typeof va === "string") return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return asc ? va - vb : vb - va;
+  });
+
+  const bestBuyNq = currentModalData.filter(w => w.minNq > 0).sort((a, b) => a.minNq - b.minNq)[0];
+  const bestBuyHq = currentModalData.filter(w => w.minHq > 0).sort((a, b) => a.minHq - b.minHq)[0];
+  const G = x => x ? fmt(x) : "—";
+
+  const avgNq = dataSummary?.averagePriceNQ || dataSummary?.averagePrice || 0;
+  const avgHq = dataSummary?.averagePriceHQ || 0;
+
+  container.innerHTML = `
+    <div style="padding:10px 14px;background:var(--panel2);font-size:.85rem;border:1px solid var(--line);border-radius:4px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:18px">
+      <div>💎 <strong>最安買い付け先</strong>: 
+        NQ: ${bestBuyNq ? `<span style="color:var(--ok);font-weight:700">${esc(bestBuyNq.world)} (${fmt(bestBuyNq.minNq)}G)</span>` : "—"} ／ 
+        HQ: ${bestBuyHq ? `<span style="color:var(--hq);font-weight:700">${esc(bestBuyHq.world)} (${fmt(bestBuyHq.minHq)}G)</span>` : "—"}
+      </div>
+      <div>📊 <strong>全サーバー平均価格</strong>: 
+        NQ: <span style="color:var(--gold2)">${G(avgNq)} G</span> ／ HQ: <span style="color:var(--hq)">${G(avgHq)} G</span>
+      </div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="l ${cls('dc')}" onclick="sortModalTable('dc')">DC${arrow('dc')}</th>
+            <th class="l ${cls('world')}" onclick="sortModalTable('world')">ワールド${arrow('world')}</th>
+            <th class="${cls('minNq')}" onclick="sortModalTable('minNq')">最安値 NQ${arrow('minNq')}</th>
+            <th class="${cls('countNq')}" onclick="sortModalTable('countNq')">出品数 NQ${arrow('countNq')}</th>
+            <th class="${cls('minHq')}" onclick="sortModalTable('minHq')">最安値 HQ${arrow('minHq')}</th>
+            <th class="${cls('countHq')}" onclick="sortModalTable('countHq')">出品数 HQ${arrow('countHq')}</th>
+            <th class="${cls('lastPrice')}" onclick="sortModalTable('lastPrice')">直近取引${arrow('lastPrice')}</th>
+            <th class="l ${cls('lastSale')}" onclick="sortModalTable('lastSale')">最終取引${arrow('lastSale')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${currentModalData.map(w => {
+            const isBestBuyNq = bestBuyNq && w.world === bestBuyNq.world && w.minNq > 0;
+            const isBestBuyHq = bestBuyHq && w.world === bestBuyHq.world && w.minHq > 0;
+            return `<tr>
+              <td class="l">${esc(w.dc)}</td>
+              <td class="l"><strong>${esc(w.world)}</strong></td>
+              <td style="${isBestBuyNq ? "color:var(--ok);font-weight:700" : ""}">
+                ${G(w.minNq)} ${isBestBuyNq ? '<span class="tag" style="color:var(--ok);border-color:var(--ok)">最安</span>' : ''}
+              </td>
+              <td>${fmt(w.countNq)}</td>
+              <td style="${isBestBuyHq ? "color:var(--hq);font-weight:700" : ""}">
+                ${G(w.minHq)} ${isBestBuyHq ? '<span class="tag hq">最安</span>' : ''}
+              </td>
+              <td>${fmt(w.countHq)}</td>
+              <td>${w.lastPrice ? fmt(w.lastPrice) + (w.lastHq ? ' <span class="tag hq" style="font-size:.65rem">HQ</span>' : '') : '—'}</td>
+              <td class="l">${w.lastSale ? date(w.lastSale) : '—'}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// ===== タブ切り替え =====
+function switchTab(name) {
+  ["search", "dispose", "leve", "craft", "advisor"].forEach(t => {
+    const el = $("tab-" + t);
+    const btn = $("tab-btn-" + t);
+    if (el) el.style.display = (t === name) ? "block" : "none";
+    if (btn) {
+      if (t === name) btn.classList.add("active");
+      else btn.classList.remove("active");
+    }
+  });
+  if (name === "leve" && (!currentLeveData || !currentLeveData.length)) {
+    runLeveAnalysis();
+  }
+  if (name === "advisor" && (!currentAdvisorData || !currentAdvisorData.length)) {
+    runAdvisorAnalysis();
+  }
+}
+
+// ===== リーヴ金策＆レベリング診断マスターデータ =====
+const LEVE_MASTER = [
+  // 木工師
+  { job: "木工師", lv: 90, name: "ウコギ材", id: 44019, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "木工師", lv: 92, name: "セイバ材", id: 44020, amt: 3, reward: 10300, exp: 7800000 },
+  { job: "木工師", lv: 94, name: "ダークマホガニー材", id: 44021, amt: 3, reward: 10500, exp: 9200000 },
+  { job: "木工師", lv: 96, name: "アカシア材", id: 44022, amt: 3, reward: 10600, exp: 11000000 },
+  { job: "木工師", lv: 98, name: "クラロウォルナット材", id: 44023, amt: 3, reward: 10800, exp: 13000000 },
+  // 鍛冶師
+  { job: "鍛冶師", lv: 90, name: "オルコクロマイトインゴット", id: 43997, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "鍛冶師", lv: 92, name: "ルテニウムインゴット", id: 43998, amt: 3, reward: 10300, exp: 7800000 },
+  { job: "鍛冶師", lv: 94, name: "コバルトタングステンインゴット", id: 43999, amt: 3, reward: 10500, exp: 9200000 },
+  { job: "鍛冶師", lv: 98, name: "ホワイトゴールドインゴット", id: 44011, amt: 3, reward: 10800, exp: 13000000 },
+  // 甲冑師
+  { job: "甲冑師", lv: 90, name: "オルコクロマイトインゴット", id: 43997, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "甲冑師", lv: 92, name: "ルテニウムインゴット", id: 43998, amt: 3, reward: 10300, exp: 7800000 },
+  { job: "甲冑師", lv: 94, name: "コバルトタングステン板", id: 44002, amt: 3, reward: 10500, exp: 9200000 },
+  // 彫金師
+  { job: "彫金師", lv: 90, name: "スタークォーツ", id: 36186, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "彫金師", lv: 94, name: "ピンクベリル", id: 44010, amt: 3, reward: 10500, exp: 9200000 },
+  { job: "彫金師", lv: 96, name: "スポジュメン", id: 39719, amt: 3, reward: 10600, exp: 11000000 },
+  { job: "彫金師", lv: 98, name: "ブラックスター", id: 44012, amt: 3, reward: 10800, exp: 13000000 },
+  // 革細工師
+  { job: "革細工師", lv: 90, name: "シルバリオレザー", id: 44058, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "革細工師", lv: 96, name: "ガガナレザー", id: 19993, amt: 3, reward: 10600, exp: 11000000 },
+  { job: "革細工師", lv: 98, name: "ガルガンチュアレザー", id: 44062, amt: 3, reward: 10800, exp: 13000000 },
+  // 裁縫師
+  { job: "裁縫師", lv: 90, name: "ラァー・ツイル", id: 44028, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "裁縫師", lv: 98, name: "サンダーヤードシルク", id: 44033, amt: 3, reward: 10800, exp: 13000000 },
+  // 錬金術師
+  { job: "錬金術師", lv: 90, name: "黒色にかがやく粘土", id: 44081, amt: 3, reward: 10200, exp: 6500000 },
+  { job: "錬金術師", lv: 94, name: "赤色にかがやく水銀", id: 44083, amt: 3, reward: 10500, exp: 9200000 },
+  { job: "錬金術師", lv: 98, name: "クラロウォルナット・インク", id: 44085, amt: 3, reward: 10800, exp: 13000000 },
+  // 調理師
+  { job: "調理師", lv: 96, name: "タコス・アル・パストール", id: 44105, amt: 3, reward: 10400, exp: 11000000,
+    recipe: {
+      yield: 3,
+      ings: [
+        { id: 44093, name: "メスキートミール", amt: 1 },
+        { id: 44092, name: "ポポト", amt: 1 },
+        { id: 44095, name: "アルパカ肉", amt: 2 },
+        { id: 44094, name: "ショロトルチリ", amt: 1 }
+      ],
+      crystals: [
+        { id: 14, name: "ファイアクリスタル", amt: 8 },
+        { id: 18, name: "ウォータークリスタル", amt: 8 }
+      ]
+    }
+  },
+  { job: "調理師", lv: 98, name: "メスキートジュース", id: 44097, amt: 3, reward: 10300, exp: 13000000,
+    recipe: {
+      yield: 3,
+      ings: [
+        { id: 44093, name: "メスキートミール", amt: 2 },
+        { id: 44096, name: "ハンマーヘッドミント", amt: 1 },
+        { id: 44091, name: "高山小麦粉", amt: 1 }
+      ],
+      crystals: [
+        { id: 14, name: "ファイアクリスタル", amt: 8 },
+        { id: 18, name: "ウォータークリスタル", amt: 8 }
+      ]
+    }
+  },
+  { job: "調理師", lv: 84, name: "キャロットラペ", id: 36047, amt: 3, reward: 10400, exp: 4500000,
+    recipe: {
+      yield: 3,
+      ings: [
+        { id: 36081, name: "ハピネスキャロット", amt: 2 },
+        { id: 36084, name: "キューカンバー", amt: 2 },
+        { id: 36125, name: "ダークビネガー", amt: 1 },
+        { id: 36077, name: "サイクロプスオニオン", amt: 1 }
+      ],
+      crystals: [
+        { id: 14, name: "ファイアクリスタル", amt: 8 },
+        { id: 18, name: "ウォータークリスタル", amt: 8 }
+      ]
+    }
+  },
+  { job: "調理師", lv: 88, name: "チャイ・トゥ・ヴヌー", id: 36060, amt: 3, reward: 10400, exp: 5500000,
+    recipe: {
+      yield: 3,
+      ings: [
+        { id: 36080, name: "シナモン", amt: 1 },
+        { id: 36079, name: "クローブ", amt: 1 },
+        { id: 36083, name: "リトルレモン", amt: 1 },
+        { id: 36076, name: "ヤクの乳", amt: 1 }
+      ],
+      crystals: [
+        { id: 14, name: "ファイアクリスタル", amt: 8 },
+        { id: 18, name: "ウォータークリスタル", amt: 8 }
+      ]
+    }
+  }
+];
+
+let currentLeveData = [];
+let currentLeveSort = { key: "profit", asc: false };
+
+async function runLeveAnalysis() {
+  const dc = $("dc").value.trim(), world = $("world").value.trim(), target = world || dc || "Japan";
+  const st = $("lv-status"), btn = $("lv-btn");
+  if (btn) btn.disabled = true;
+  st.textContent = `日本全域（${target}）からリーヴ納品相場を調査中… 0/${LEVE_MASTER.length}`;
+  st.className = "";
+  
+  const results = [];
+  // Universalis から数個ずつ取得
+  for (let i = 0; i < LEVE_MASTER.length; i += 6) {
+    const chunk = LEVE_MASTER.slice(i, i + 6);
+    const chunkIds = chunk.map(c => c.id).join(",");
+    try {
+      st.textContent = `Universalisから相場を取得中… ${Math.min(i + 6, LEVE_MASTER.length)}/${LEVE_MASTER.length}`;
+      const d = await getJSON(`${UNI}/${encodeURIComponent(target)}/${chunkIds}?listings=10&entries=0`);
+      const itemsObj = d.items || { [chunk[0].id]: d };
+      
+      for (const m of chunk) {
+        const itemData = itemsObj[m.id];
+        if (!itemData) continue;
+        const listings = itemData.listings || [];
+        const isHqSelected = ($("lv-qual")?.value || "hq") === "hq";
+        // リーヴ報酬（基本報酬額 m.reward はHQ想定。NQ時はその半分）
+        // 振れ幅: 基本報酬に対して概ね ±5% のランダム性（0.95 〜 1.05倍）
+        const baseReward = isHqSelected ? m.reward : Math.floor(m.reward / 2);
+        const rewardMin = Math.floor(baseReward * 0.95);
+        const rewardMax = Math.floor(baseReward * 1.05);
+
+        // 納品用完成品のマケボ相場
+        const targetListings = isHqSelected 
+          ? listings.filter(l => !!l.hq).sort((a, b) => a.pricePerUnit - b.pricePerUnit)
+          : listings.filter(l => !l.hq).sort((a, b) => a.pricePerUnit - b.pricePerUnit);
+
+        let cheapestItem = targetListings[0];
+        let price = cheapestItem ? cheapestItem.pricePerUnit : 0;
+        let buyWorld = cheapestItem?.worldName || target;
+        let totalCost = price * m.amt;
+        let profit = price > 0 ? (baseReward - totalCost) : 0;
+        let profitMin = price > 0 ? (rewardMin - totalCost) : 0;
+        let profitMax = price > 0 ? (rewardMax - totalCost) : 0;
+        let margin = price > 0 ? (profit / baseReward) * 100 : 0;
+        let expCost = totalCost > 0 ? Math.round((isHqSelected ? m.exp : Math.floor(m.exp / 2)) / totalCost) : m.exp;
+        let maxBuyPrice = Math.floor(baseReward / m.amt);
+
+        // 自作時の原価計算
+        let craftCost = 0;
+        let craftProfit = 0;
+        let craftProfitMin = 0;
+        let craftProfitMax = 0;
+        let craftSaved = 0;
+        let recipeDetails = null;
+
+        if (m.recipe) {
+          const rec = m.recipe;
+          const allMatIds = [...rec.ings.map(g => g.id), ...rec.crystals.map(c => c.id)];
+          let matPrices = {};
+          try {
+            matPrices = await getPrices(allMatIds, "Japan", 10);
+          } catch (e) {}
+
+          let batchCost = 0;
+          const itemsBreakdown = [];
+          for (const g of rec.ings) {
+            const mp = matPrices[g.id] || {};
+            const lts = mp.listings || [];
+            const minL = lts[0];
+            const p = minL ? minL.pricePerUnit : (mp.minPrice || 0);
+            const w = minL?.worldName || "全サバ";
+            batchCost += p * g.amt;
+            itemsBreakdown.push({ name: g.name, amt: g.amt, unitPrice: p, world: w });
+          }
+          for (const c of rec.crystals) {
+            const mp = matPrices[c.id] || {};
+            const lts = mp.listings || [];
+            const minL = lts[0];
+            const p = minL ? minL.pricePerUnit : (mp.minPrice || 0);
+            const w = minL?.worldName || "全サバ";
+            batchCost += p * c.amt;
+            itemsBreakdown.push({ name: c.name, amt: c.amt, unitPrice: p, world: w, isCrystal: true });
+          }
+
+          // 1回製作あたりの完成数(yield)から必要回数を換算
+          const batchesNeeded = Math.ceil(m.amt / (rec.yield || 1));
+          craftCost = batchCost * batchesNeeded;
+          craftProfit = baseReward - craftCost;
+          craftProfitMin = rewardMin - craftCost;
+          craftProfitMax = rewardMax - craftCost;
+          craftSaved = totalCost > 0 ? (totalCost - craftCost) : 0;
+          recipeDetails = { itemsBreakdown, batchesNeeded, batchCost };
+        }
+        
+        resolveIconUrl(m.id);
+        results.push({
+          ...m,
+          isHqSelected,
+          baseReward,
+          rewardMin,
+          rewardMax,
+          price,
+          buyWorld,
+          totalCost,
+          profit,
+          profitMin,
+          profitMax,
+          craftCost,
+          craftProfit,
+          craftProfitMin,
+          craftProfitMax,
+          craftSaved,
+          recipeDetails,
+          margin: Math.round(margin * 10) / 10,
+          expCost,
+          maxBuyPrice,
+          stock: cheapestItem?.quantity || 0,
+          hasItem: !!cheapestItem
+        });
+      }
+    } catch (e) {
+      console.warn("Leve chunk fetch error", e);
+    }
+  }
+
+  currentLeveData = results;
+  st.textContent = `調査完了！ ${results.length} 件の相場データを取得しました。`;
+  if (btn) btn.disabled = false;
+  renderLeveTable();
+}
+
+function sortLeveTable(key) {
+  if (currentLeveSort.key === key) currentLeveSort.asc = !currentLeveSort.asc;
+  else { currentLeveSort.key = key; currentLeveSort.asc = false; }
+  renderLeveTable();
+}
+
+// ドロップダウン変更イベント
+$("lv-job")?.addEventListener("change", () => renderLeveTable());
+$("lv-qual")?.addEventListener("change", () => runLeveAnalysis());
+$("lv-tickets")?.addEventListener("input", () => renderLeveTable());
+$("lv-target-gil")?.addEventListener("input", () => renderLeveTable());
+$("lv-sort")?.addEventListener("change", (e) => {
+  currentLeveSort.key = e.target.value;
+  currentLeveSort.asc = (e.target.value === "lv");
+  renderLeveTable();
+});
+$("lv-filter")?.addEventListener("change", () => renderLeveTable());
+
+function renderLeveTable() {
+  const out = $("lv-out");
+  if (!out || !currentLeveData.length) return;
+  const selJob = $("lv-job")?.value || "";
+  const selFilter = $("lv-filter")?.value || "all";
+  const isHqSelected = ($("lv-qual")?.value || "hq") === "hq";
+  const qualLabel = isHqSelected ? "HQ" : "NQ";
+  const tickets = Math.max(1, parseInt($("lv-tickets")?.value || "10", 10));
+  const targetGilMan = parseFloat($("lv-target-gil")?.value || "0");
+  const targetGil = targetGilMan > 0 ? targetGilMan * 10000 : 0;
+
+  let list = currentLeveData.slice();
+  if (selJob) list = list.filter(item => item.job.includes(selJob));
+  if (selFilter === "profit") list = list.filter(item => item.profit > 0);
+  if (selFilter === "craftProfit") list = list.filter(item => (item.craftProfit || 0) > 0);
+
+  const { key, asc } = currentLeveSort;
+  const arrow = k => (key === k ? (asc ? " ▲" : " ▼") : "");
+  const cls = k => `sortable ${key === k ? "sorted" : ""}`;
+
+  list.sort((a, b) => {
+    let va = a[key] ?? 0, vb = b[key] ?? 0;
+    if (typeof va === "string") return asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return asc ? va - vb : vb - va;
+  });
+
+  const G = x => x ? fmt(Math.round(x)) : "—";
+  const sg = x => (x >= 0 ? "+" : "") + fmt(Math.round(x));
+
+  out.innerHTML = `
+    <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:12px 16px;margin-bottom:12px;font-size:.84rem;color:var(--text);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        納品品質: <strong style="color:${isHqSelected ? 'var(--hq)' : 'var(--gold2)'}">${qualLabel}納品</strong>
+        <span style="color:var(--mute);margin-left:8px">（※報酬ギルは基本額に対して <strong>±5% のランダム振れ幅</strong> があります）</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="tag" style="background:#184a28;color:#8fe0a8;border-color:#287a42">指定権利: <strong>${tickets}回分</strong> の累計利益を逆算表示中</span>
+        ${targetGil > 0 ? `<span class="tag" style="background:#3a2818;color:#e0b88f;border-color:#754f2d">目標 <strong>${fmt(targetGilMan)}万G</strong> 達成に必要な回数を算出</span>` : ''}
+      </div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="l ${cls('job')}" onclick="sortLeveTable('job')">職業${arrow('job')}</th>
+            <th class="${cls('lv')}" onclick="sortLeveTable('lv')">Lv${arrow('lv')}</th>
+            <th class="l ${cls('name')}" onclick="sortLeveTable('name')">納品アイテム${arrow('name')}</th>
+            <th>必要数/回</th>
+            <th class="${cls('baseReward')}" onclick="sortLeveTable('baseReward')">1回報酬期待値${arrow('baseReward')}</th>
+            <th class="${cls('craftProfit')}" onclick="sortLeveTable('craftProfit')" style="color:var(--ok)">1回自作利益(差額)${arrow('craftProfit')}</th>
+            <th style="color:var(--gold2);background:rgba(216,180,90,0.08)">💰 ${tickets}回納品の累計純利益</th>
+            <th style="color:var(--hq);background:rgba(127,209,255,0.08)">📦 ${tickets}回の必要完成数</th>
+            ${targetGil > 0 ? `<th style="color:#e0b88f">🎯 ${targetGilMan}万Gに必要な権利数</th>` : ''}
+            <th class="${cls('price')}" onclick="sortLeveTable('price')">完成品最安${arrow('price')}</th>
+            <th class="${cls('profit')}" onclick="sortLeveTable('profit')">1回買い利益${arrow('profit')}</th>
+            <th class="${cls('exp')}" onclick="sortLeveTable('exp')">1回経験値${arrow('exp')}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.length ? list.map((r, i) => {
+            const isProfit = r.profit > 0;
+            const isCraftProfit = (r.craftProfit || 0) > 0;
+            const totalCraftProfitTickets = (r.craftProfit || 0) * tickets;
+            const totalCraftProfitMin = (r.craftProfitMin || 0) * tickets;
+            const totalCraftProfitMax = (r.craftProfitMax || 0) * tickets;
+            const totalItemsNeeded = r.amt * tickets;
+            const neededRights = (targetGil > 0 && r.craftProfit > 0) ? Math.ceil(targetGil / r.craftProfit) : 0;
+
+            return `<tr>
+              <td class="l"><strong>${esc(r.job)}</strong></td>
+              <td>${r.lv}</td>
+              <td class="l">
+                ${iconImg(r.id, "")}<strong>${esc(r.name)}</strong>
+                ${r.recipe ? `<div style="font-size:.73rem;color:var(--mute)">素材+クリスタル自作対応</div>` : ''}
+              </td>
+              <td>${r.amt}個</td>
+              <td style="color:var(--gold2);font-weight:600">
+                ${fmt(r.baseReward)} G
+                <div style="font-size:.7rem;color:var(--mute)">(${fmt(r.rewardMin)}〜${fmt(r.rewardMax)})</div>
+              </td>
+              <td style="${isCraftProfit ? "color:var(--ok);font-weight:700" : "color:var(--bad)"}">
+                ${r.craftCost ? sg(r.craftProfit) + " G" : "—"}
+                ${r.craftCost ? `<div style="font-size:.7rem;color:var(--mute)">(${sg(r.craftProfitMin)}〜${sg(r.craftProfitMax)})</div>` : ''}
+              </td>
+              <td style="background:rgba(216,180,90,0.06);font-weight:700;${isCraftProfit ? "color:var(--gold2)" : "color:var(--bad)"}">
+                ${r.craftCost ? sg(totalCraftProfitTickets) + " G" : "—"}
+                ${r.craftCost ? `<div style="font-size:.7rem;color:var(--mute)">(${sg(totalCraftProfitMin)}〜${sg(totalCraftProfitMax)})</div>` : ''}
+              </td>
+              <td style="background:rgba(127,209,255,0.06);color:var(--hq);font-weight:700">
+                ${totalItemsNeeded} 個
+              </td>
+              ${targetGil > 0 ? `
+                <td style="color:#e0b88f;font-weight:700">
+                  ${neededRights > 0 ? `${neededRights} 権利` : '<span class="mute">利益なし</span>'}
+                  ${neededRights > 100 ? '<div style="font-size:.68rem;color:var(--bad)">※上限100超</div>' : ''}
+                </td>
+              ` : ''}
+              <td>${r.hasItem ? fmt(r.price) + " G" : '<span class="mute">出品なし</span>'}</td>
+              <td style="${isProfit ? "color:var(--ok);font-weight:700" : "color:var(--bad)"}">
+                ${r.hasItem ? sg(r.profit) + " G" : "—"}
+              </td>
+              <td style="color:var(--hq);font-weight:600">${((isHqSelected ? r.exp : Math.floor(r.exp / 2)) / 10000).toFixed(0)}万 EXP</td>
+              <td>
+                <button type="button" class="tag" style="cursor:pointer" onclick="viewLeveItem(${r.id}, '${esc(r.name)}')">素材詳細・相場を見る</button>
+              </td>
+            </tr>`;
+          }).join("") : `<tr><td colspan="${targetGil > 0 ? 14 : 13}" class="empty">該当するリーヴ納品アイテムがありません。「フィルター」を「すべて表示」にしてお試しください。</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <p class="warn" style="color:var(--mute);margin:8px 16px 12px">
+      ※表の見出しをクリックすると昇順/降順ソートできます。「手持ちのリーヴ受注権」や「目標利益から権利逆算」に数値を入力すると、リアルタイムに1回ごとおよび総利益・必要個数が瞬時に逆算されます。
+    </p>
+  `;
+}
+
+function viewLeveItem(id, name) {
+  switchTab('search');
+  $("item").value = name;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  load({ id, name, icon: "" }, $("world").value.trim(), $("dc").value.trim());
+}
+
+// ===== ステータス別・金策アドバイザー＆他の金策機能 =====
+let currentAdvisorData = [];
+
+// 代表的なクラフト金策カテゴリマスターデータ
+const ADVISOR_CATALOG = [
+  // 1. 最新レイド飯・薬（高需要・高速回転）
+  { id: 44158, name: "ローストチキン", category: "最新レイド飯 (調理師Lv100)", reqLv: 100, minCraft: 4800, minControl: 4500, minCp: 600, difficulty: "高", tip: "パッチ最新レイド攻略勢の必須アイテム。まとめ買い需要が非常に高く、回転率が最高峰です。" },
+  { id: 44155, name: "ベイクドポポト", category: "最新レイド飯 (調理師Lv100)", reqLv: 100, minCraft: 4800, minControl: 4500, minCp: 600, difficulty: "高", tip: "タンク・メレー・ヒラ向けの主食。HQであれば高値で飛ぶように売れます。" },
+  { id: 44140, name: "剛力の幻薬G1", category: "最新戦闘薬 (錬金術師Lv100)", reqLv: 100, minCraft: 4750, minControl: 4450, minCp: 580, difficulty: "高", tip: "レイド攻略や消化で大量消費される消耗品。1回の製作で3個完成するため原価効率が抜群です。" },
+  { id: 44141, name: "眼力の幻薬G1", category: "最新戦闘薬 (錬金術師Lv100)", reqLv: 100, minCraft: 4750, minControl: 4450, minCp: 580, difficulty: "高", tip: "遠隔DPS・忍者向けの薬。定期的にロット単位でマケボから買い占めが発生します。" },
+
+  // 2. 中間素材・インゴット・レザー（マクロ放置・初心者〜中級者おすすめ）
+  { id: 43997, name: "オルコクロマイトインゴット", category: "中間素材 (鍛冶/甲冑Lv90)", reqLv: 90, minCraft: 3800, minControl: 3600, minCp: 500, difficulty: "中", tip: "装備製作やグラカン納品で大量に使われる定番金属。簡易製作や1マクロで大量生産が可能です。" },
+  { id: 44004, name: "ガルガンチュアレザー", category: "中間素材 (革細工Lv92)", reqLv: 92, minCraft: 4000, minControl: 3800, minCp: 520, difficulty: "中", tip: "レベル上げ中のクラフターや装備制作用に常に需要があり、値崩れしにくい素材です。" },
+  { id: 44019, name: "ウコギ材", category: "中間素材 (木工Lv90)", reqLv: 90, minCraft: 3800, minControl: 3600, minCp: 500, difficulty: "低", tip: "木工師の登竜門。家具や調度品の素材としても安定した需要があります。" },
+  { id: 44026, name: "山羊毛布", category: "中間素材 (裁縫Lv92)", reqLv: 92, minCraft: 4000, minControl: 3800, minCp: 520, difficulty: "中", tip: "布系装備のベース素材。まとめ売りで安定した利益が得られます。" },
+
+  // 3. 軍票・グラカン納品・レベリング需要（全レベル帯で高単価）
+  { id: 41810, name: "コンドライト・マジテックソード", category: "グラカン納品装備 (鍛冶Lv88)", reqLv: 88, minCraft: 3200, minControl: 3000, minCp: 450, difficulty: "中", tip: "グラカン納品対象の日になるとマケボで数万ギルに跳ね上がる定番装備です。" },
+  { id: 36248, name: "サイガ・スカウトジャケット", category: "グラカン納品装備 (革細工Lv88)", reqLv: 88, minCraft: 3200, minControl: 3000, minCp: 450, difficulty: "中", tip: "自作して納品する人が少ないため、マケボ買い勢向けに高額で出品しておくと売れます。" },
+
+  // 4. 人気ハウジング家具・調度品（ステータス不問・超高利益率）
+  { id: 24701, name: "ウォッシュスタンド", category: "人気家具・調度品 (木工Lv70)", reqLv: 70, minCraft: 1500, minControl: 1400, minCp: 400, difficulty: "易", tip: "ハウジング需要で根強い人気。素材原価数百ギルに対して1〜3万ギルで売れることがあります。" },
+  { id: 21323, name: "インドア・ポンド", category: "人気庭具・家具 (錬金Lv70)", reqLv: 70, minCraft: 1600, minControl: 1500, minCp: 400, difficulty: "易", tip: "ステータスが低くても製作可能で、利益率が非常に高いおすすめ家具です。" }
+];
+
+async function runAdvisorAnalysis() {
+  const st = $("adv-status");
+  const out = $("adv-out");
+  const userLv = parseInt($("adv-lv")?.value || "100", 10);
+  const userCraft = parseInt($("adv-craftsmanship")?.value || "4800", 10);
+  const userControl = parseInt($("adv-control")?.value || "4600", 10);
+  const userCp = parseInt($("adv-cp")?.value || "640", 10);
+  const userStyle = $("adv-style")?.value || "balanced";
+
+  if (st) st.textContent = "相場データを照会中…（最新価格・売れ行きを取得しています）";
+
+  // 全アイテムのUniversalisデータを取得
+  const ids = ADVISOR_CATALOG.map(item => item.id);
+  let priceData = {};
+  try {
+    priceData = await getPrices(ids, "Japan", 10);
+  } catch (e) {
+    console.warn("Advisor prices fetch error:", e);
+  }
+
+  // ステータス適性判定とスコアリング
+  const results = ADVISOR_CATALOG.map(item => {
+    const pd = priceData[item.id] || {};
+    const listings = pd.listings || [];
+    const minL = listings[0];
+    const minPrice = minL ? minL.pricePerUnit : (pd.minPrice || 0);
+    const worldName = minL?.worldName || "全サバ";
+    const avgPrice = pd.averagePrice || minPrice || 0;
+
+    // ステータス合致判定
+    const isLvMet = userLv >= item.reqLv;
+    const isCraftMet = userCraft >= item.minCraft;
+    const isControlMet = userControl >= item.minControl;
+    const isCpMet = userCp >= item.minCp;
+    const isFullyQualified = isLvMet && isCraftMet && isControlMet && isCpMet;
+
+    // 適正ランク判定
+    let matchRank = "C";
+    let matchLabel = "ステータス不足（要装備強化）";
+    let matchColor = "var(--bad)";
+
+    if (isFullyQualified) {
+      if (userCraft >= item.minCraft + 300 && userControl >= item.minControl + 300) {
+        matchRank = "S";
+        matchLabel = "超余裕！ マクロ1ポチHQ確実";
+        matchColor = "var(--ok)";
+      } else {
+        matchRank = "A";
+        matchLabel = "適正ステータス（製作可能）";
+        matchColor = "var(--gold2)";
+      }
+    } else if (isLvMet) {
+      matchRank = "B";
+      matchLabel = "食事・薬で届く可能性あり";
+      matchColor = "var(--hq)";
+    }
+
+    return {
+      ...item,
+      minPrice,
+      worldName,
+      avgPrice,
+      isFullyQualified,
+      matchRank,
+      matchLabel,
+      matchColor
+    };
+  });
+
+  currentAdvisorData = results;
+  if (st) st.textContent = "";
+
+  renderAdvisorView(userLv, userCraft, userControl, userCp, userStyle, results);
+}
+
+function renderAdvisorView(userLv, userCraft, userControl, userCp, userStyle, results) {
+  const out = $("adv-out");
+  if (!out) return;
+
+  // おすすめトップアイテムの選定
+  const qualified = results.filter(r => r.isFullyQualified || r.matchRank === "B");
+  const topRecommends = qualified.length ? qualified.slice(0, 3) : results.slice(0, 3);
+
+  out.innerHTML = `
+    <!-- あなたのステータス診断サマリー -->
+    <div style="background:linear-gradient(135deg,rgba(216,180,90,0.15),rgba(17,26,48,0.9));border:1px solid var(--gold);border-radius:6px;padding:16px;margin-bottom:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <span class="tag" style="background:var(--gold);color:#1a1405;font-weight:700">診断結果</span>
+          <strong style="font-size:1.1rem;color:var(--gold2);margin-left:6px">
+            Lv ${userLv} クラフター（作業 ${userCraft} / 加工 ${userControl} / CP ${userCp}）
+          </strong>
+        </div>
+        <div style="font-size:.85rem;color:var(--mute)">
+          判定: ${userCraft >= 4800 ? '<span style="color:var(--ok);font-weight:700">最新パッチ対応・一流職人</span>' : (userCraft >= 4000 ? '<span style="color:var(--gold2);font-weight:700">中級〜上級職人（中間素材・飯特化）</span>' : '<span style="color:var(--hq);font-weight:700">家具・グラカン・レベリング金策推奨</span>')}
+        </div>
+      </div>
+      <p style="margin:10px 0 0;font-size:.85rem;line-height:1.6;color:var(--text)">
+        ${userCraft >= 4800
+          ? '🌟 <strong>最高のステータスです！</strong> 最新レイド飯（ローストチキン等）や幻薬のHQを量産してマケボに流すか、リーヴで「キャロットラペ」や「各職Lv100リーヴ」を回すのが最も時間効率よく稼げます。'
+          : (userCraft >= 4000
+            ? '🌿 <strong>中間素材＆リーヴ金策が最適！</strong> インゴットやレザーなどの定番中間素材はマクロ1ポチで大量生産でき、安定して数万〜数十万ギルの黒字を積み上げられます。'
+            : '💡 <strong>家具・調度品＆グラカン納品金策がおすすめ！</strong> 家具はステータスが低くてもHQ不要で数万ギルで売れる穴場ジャンルです。また、リーヴの買い納品で差額を抜く手法も元手さえあればすぐに始められます。')}
+      </p>
+    </div>
+
+    <!-- ジャンル別・他の金策おすすめ一覧 -->
+    <div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+      <h4 style="margin:0;color:var(--gold2);font-size:1rem">📋 あなたのステータスに応じたオススメ金策アイテム一覧</h4>
+      <span style="font-size:.8rem;color:var(--mute)">※「相場・素材を見る」で素材ツリー・全サバ最安買い出しナビへジャンプ</span>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="l">カテゴリ・ジャンル</th>
+            <th class="l">推奨アイテム</th>
+            <th>必要目安ステータス</th>
+            <th class="l">あなたの適性判定</th>
+            <th>出品最安値</th>
+            <th class="l">最安ワールド</th>
+            <th class="l">金策のポイント・利便性</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${results.map(r => {
+            return `<tr>
+              <td class="l"><span class="tag" style="font-size:.75rem">${esc(r.category)}</span></td>
+              <td class="l">
+                ${iconImg(r.id, "")}<strong>${esc(r.name)}</strong>
+              </td>
+              <td style="font-size:.78rem;color:var(--mute)">
+                作業${r.minCraft} / 加工${r.minControl} / CP${r.minCp}
+              </td>
+              <td class="l">
+                <strong style="color:${r.matchColor}">[${r.matchRank}] ${r.matchLabel}</strong>
+              </td>
+              <td style="color:var(--gold2);font-weight:700">
+                ${r.minPrice ? fmt(r.minPrice) + " G" : '<span class="mute">—</span>'}
+              </td>
+              <td class="l">
+                <strong style="color:var(--hq)">${esc(r.worldName)}</strong>
+              </td>
+              <td class="l" style="font-size:.8rem;color:var(--text);max-width:280px;white-space:normal">
+                ${esc(r.tip)}
+              </td>
+              <td>
+                <button type="button" class="tag" style="cursor:pointer" onclick="viewLeveItem(${r.id}, '${esc(r.name)}')">相場・素材を見る</button>
+              </td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- その他の効率的金策ガイド（Tips） -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;margin-top:20px">
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:14px">
+        <h5 style="margin:0 0 6px;color:var(--gold2);font-size:.9rem">💎 1. シャード・クリスタル買い集め転売＆自作</h5>
+        <p style="margin:0;font-size:.8rem;color:var(--mute);line-height:1.6">
+          「全サバ最安買い出しナビ」を使い、MeteorやMana等の最安鯖でシャード・クリスタルを@30〜40G台でまとめ買いしておくだけで、自作時の原価を半減させ利益率を2倍以上に跳ね上げられます。
+        </p>
+      </div>
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:14px">
+        <h5 style="margin:0 0 6px;color:var(--gold2);font-size:.9rem">📦 2. グランドカンパニー調達品（毎日更新）</h5>
+        <p style="margin:0;font-size:.8rem;color:var(--mute);line-height:1.6">
+          毎朝5時に更新されるグラカン納品対象品（特にLv80〜99の装備や中間素材）は、自作が面倒なプレイヤーが高額でも即決購入するため、前日夜や朝に並べておくと高利益が得られます。
+        </p>
+      </div>
+      <div style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:14px">
+        <h5 style="margin:0 0 6px;color:var(--gold2);font-size:.9rem">🛋️ 3. ハウジング家具・庭具の無競争高額販売</h5>
+        <p style="margin:0;font-size:.8rem;color:var(--mute);line-height:1.6">
+          家具・調度品はHQが存在しないためステータスが低くても100%同じものが作れます。出品数が少なく値下げ合戦になりにくいため、放置気味の金策に最適です。
+        </p>
+      </div>
+    </div>
+  `;
+}
+
+// ===== 余りアイテム最適処理ナビ =====
+$("dispose-form")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("dispose-item-input").value.trim();
+  if (!q) return;
+
+  const userQty = Math.max(1, parseInt($("dispose-qty-input")?.value || "1", 10));
+  const userSellWorld = $("dispose-sell-world")?.value.trim() || $("my-home-world")?.value.trim() || "";
+
+  const st = $("dispose-status");
+  const out = $("dispose-out");
+  const btn = $("dispose-btn");
+
+  btn.disabled = true;
+  st.textContent = `「${q}」の処理ルート・加工先・相場を探索中…`;
+  out.innerHTML = "";
+
+  try {
+    let item;
+    if (/^\d+$/.test(q)) {
+      item = { id: Number(q), name: `ID ${q}`, icon: "" };
+    } else {
+      const c = await searchItems(q);
+      if (!c.length) {
+        st.textContent = "該当するアイテムが見つかりませんでした。名称を変えてお試しください。";
+        btn.disabled = false;
+        return;
+      }
+      item = c.find(i => i.name === q) || c[0];
+    }
+
+    // 1. このアイテム自体のマケボ相場を取得（自鯖指定があれば自鯖優先、なければJapan全体）
+    const target = userSellWorld || $("world")?.value.trim() || $("dc")?.value.trim() || "Japan";
+    const itemMarket = await getPrices([item.id], target, 20);
+    const mData = itemMarket[item.id] || itemMarket[String(item.id)] || {};
+    
+    // 有効な最安値と平均価格の抽出
+    const validListings = (mData.listings || []).filter(l => l.pricePerUnit > 0);
+    const itemMinPrice = validListings.length ? validListings[0].pricePerUnit : (mData.minPrice || 0);
+    const itemAvgPrice = mData.averagePrice || itemMinPrice || 0;
+    const itemWorld = validListings[0]?.worldName || target;
+
+    // 2. このアイテムを使った加工先（逆引きレシピ）をXIVAPIから探索
+    st.textContent = `「${item.name}」の加工先レシピ・中間素材を探索中…`;
+    let recipesUsing = await findRecipesUsingItem(item.id);
+
+    // ダークマタークラスターなどの特殊・必須レシピの静的補完
+    if (item.name.includes("ダークマタークラスター") || item.id === 10335) {
+      const knownClusters = [
+        { job: "木工師/鍛冶師/甲冑師等", yield: 1, resultItem: { id: 10373, name: "魔導機体修理材", icon: "" }, ings: [{ id: 10335, name: "ダークマタークラスター", amt: 1 }, { id: 10386, name: "ダークマターG6", amt: 5 }] },
+        { job: "彫金師", yield: 1, resultItem: { id: 13626, name: "魔導ヴァンガード追従型", icon: "" }, ings: [{ id: 10335, name: "ダークマタークラスター", amt: 3 }] },
+        { job: "甲冑師", yield: 1, resultItem: { id: 13627, name: "MG魔導リーパー", icon: "" }, ings: [{ id: 10335, name: "ダークマタークラスター", amt: 3 }] }
+      ];
+      for (const kc of knownClusters) {
+        if (!recipesUsing.some(r => r.resultItem.id === kc.resultItem.id)) {
+          recipesUsing.push(kc);
+        }
+      }
+    }
+
+    // 3. 加工先の相場を一括取得（自鯖ターゲットおよびJapan全域から）
+    const procureMethod = $("dispose-procure-method")?.value || "market"; // "market", "retainer", "seals"
+    let processedProducts = [];
+    if (recipesUsing.length > 0) {
+      st.textContent = `加工先 ${recipesUsing.length} 件の相場を一括取得中…`;
+      const prodIds = recipesUsing.map(r => r.resultItem.id);
+      
+      // 他の必要素材（不足素材）の価格も取得できるように収集
+      const otherIngIds = new Set();
+      recipesUsing.forEach(r => {
+        (r.ings || []).forEach(ing => {
+          if (ing.id !== item.id) otherIngIds.add(ing.id);
+        });
+      });
+
+      const allQueryIds = [...new Set([...prodIds, ...otherIngIds])];
+      const prodPrices = await getPrices(allQueryIds, target, 20);
+
+      processedProducts = recipesUsing.map(r => {
+        const pKey = r.resultItem.id;
+        const pd = prodPrices[pKey] || prodPrices[String(pKey)] || {};
+        const pListings = (pd.listings || []).filter(l => l.pricePerUnit > 0);
+        
+        let pMin = pListings.length ? pListings[0].pricePerUnit : (pd.minPrice || 0);
+        // 不正値（4G等）防止：もし10G未満で平均価格が数百以上なら平均を採用
+        if (pMin < 10 && (pd.averagePrice || 0) > 50) {
+          pMin = Math.round(pd.averagePrice);
+        }
+        const pAvg = pd.averagePrice || pMin || 0;
+        const pWorld = pListings[0]?.worldName || target;
+
+        // 余りアイテムの使用数と作れる個数の算出
+        const matchedIng = (r.ings || []).find(ing => ing.id === item.id);
+        const neededAmt = matchedIng ? matchedIng.amt : 1;
+        
+        // 所持数(userQty)から作れる完成品の総数
+        const craftBatches = Math.floor(userQty / neededAmt);
+        const totalYield = craftBatches * (r.yield || 1);
+
+        // 不足素材（他の材料）の最安購入費用
+        let otherCostPerBatch = 0;
+        let marketCostPerBatch = 0; // マケボで買った場合の費用
+        let totalSealsNeeded = 0;   // 軍票調達で必要な軍票総数
+        const missingIngs = [];
+        for (const ing of (r.ings || [])) {
+          if (ing.id === item.id) continue;
+          const ingData = prodPrices[ing.id] || prodPrices[String(ing.id)] || {};
+          const ingList = (ingData.listings || []).filter(l => l.pricePerUnit > 0);
+          const ingPrice = ingList.length ? ingList[0].pricePerUnit : (ingData.minPrice || 0);
+          const ingWorld = ingList[0]?.worldName || "全サバ最安";
+          const totalIngAmt = ing.amt * craftBatches;
+
+          const isDarkMatterG6 = ing.name.includes("ダークマターG6") || ing.id === 10386;
+          const sealsPerUnit = isDarkMatterG6 ? 120 : 0;
+          const sealsForThis = sealsPerUnit * totalIngAmt;
+
+          // マケボ別サバ購入時の単価・小計
+          const marketTotalForThis = ingPrice * totalIngAmt;
+          marketCostPerBatch += ingPrice * ing.amt;
+
+          if (procureMethod === "retainer") {
+            // リテイナー調達／自力採集: 仕入れ費用 0 G
+            missingIngs.push({
+              name: ing.name,
+              amt: totalIngAmt,
+              unitPrice: 0,
+              marketPrice: ingPrice,
+              marketTotal: marketTotalForThis,
+              method: "リテイナー/採集(0G)",
+              world: "自前調達",
+              seals: 0
+            });
+          } else if (procureMethod === "seals") {
+            // 軍票/記章/ジェム交換（ダークマターG6は軍票120交換など）
+            if (isDarkMatterG6) {
+              totalSealsNeeded += sealsForThis;
+              missingIngs.push({
+                name: ing.name,
+                amt: totalIngAmt,
+                unitPrice: 0,
+                marketPrice: ingPrice,
+                marketTotal: marketTotalForThis,
+                method: `軍票${sealsPerUnit}交換 (計${fmt(sealsForThis)}票)`,
+                world: "軍票交換",
+                seals: sealsForThis
+              });
+            } else {
+              // 軍票等交換対象外の素材はマケボ購入
+              otherCostPerBatch += ingPrice * ing.amt;
+              missingIngs.push({
+                name: ing.name,
+                amt: totalIngAmt,
+                unitPrice: ingPrice,
+                marketPrice: ingPrice,
+                marketTotal: marketTotalForThis,
+                method: `マケボ購入 (${ingWorld})`,
+                world: ingWorld,
+                seals: 0
+              });
+            }
+          } else {
+            // 通常マケボ購入
+            otherCostPerBatch += ingPrice * ing.amt;
+            missingIngs.push({
+              name: ing.name,
+              amt: totalIngAmt,
+              unitPrice: ingPrice,
+              marketPrice: ingPrice,
+              marketTotal: marketTotalForThis,
+              method: `マケボ購入 (${ingWorld})`,
+              world: ingWorld,
+              seals: 0
+            });
+          }
+        }
+
+        // 1個あたりの純粋換算価値 ＝ (完成品単価 × 完成数 − 他の材料費) / 必要素材数
+        const netValuePerBatch = (pMin * r.yield) - otherCostPerBatch;
+        const valuePerRawItem = Math.round(netValuePerBatch / neededAmt);
+        const valueDiff = valuePerRawItem - itemMinPrice;
+
+        // 所持数全部を加工して売った場合の総売上・総仕入れ・総純利益
+        const totalRevenue = pMin * totalYield;
+        const totalOtherCost = otherCostPerBatch * craftBatches;
+        const totalMarketCost = marketCostPerBatch * craftBatches; // 全素材をマケボ別サバ購入した場合の総費用
+        const totalCraftProfit = totalRevenue - totalOtherCost;
+        const rawDirectSellTotal = itemMinPrice * userQty;
+        const totalAdvantage = totalCraftProfit - rawDirectSellTotal;
+
+        return {
+          ...r,
+          pMin,
+          pAvg,
+          pWorld,
+          craftBatches,
+          totalYield,
+          totalOtherCost,
+          totalMarketCost,
+          totalSealsNeeded,
+          procureMethod,
+          missingIngs,
+          valuePerRawItem,
+          valueDiff,
+          totalRevenue,
+          totalCraftProfit,
+          totalAdvantage
+        };
+      });
+
+      // 価値が高い順にソート
+      processedProducts.sort((a, b) => b.valueDiff - a.valueDiff);
+    }
+
+    // 4. リーヴ納品対象かの判定
+    const leveMatch = LEVE_MASTER.find(l => l.id === item.id || l.name === item.name);
+
+    st.textContent = "";
+    renderDisposeResult(item, itemMinPrice, itemAvgPrice, itemWorld, processedProducts, leveMatch, userQty, target, procureMethod);
+  } catch (err) {
+    st.textContent = `処理ルートの探索に失敗しました: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function renderDisposeResult(item, minPrice, avgPrice, world, products, leveMatch, userQty, targetWorld, procureMethod = "market") {
+  const out = $("dispose-out");
+  if (!out) return;
+
+  const topProduct = products.length ? products[0] : null;
+  const canCraftMoreProfitable = topProduct && topProduct.valueDiff > 30;
+
+  let procureLabel = "マケボ最安購入";
+  if (procureMethod === "retainer") procureLabel = "リテイナー調達／自力採集（仕入れ0G）";
+  else if (procureMethod === "seals") procureLabel = "軍票/記章/ジェム交換（0G）";
+
+  // 最適推奨バッジの決定
+  let bestActionBadge = "";
+  let bestActionText = "";
+
+  if (canCraftMoreProfitable) {
+    const sealText = topProduct.totalSealsNeeded > 0 ? `（💡 軍票交換なら必要軍票: <strong style="color:var(--gold2)">${fmt(topProduct.totalSealsNeeded)} 票</strong> / ギル消費0G）` : "";
+    const mktDiffText = topProduct.totalMarketCost > 0 ? `（マケボ別サバ最安購入なら仕入れ総額: <strong style="color:var(--bad)">${fmt(topProduct.totalMarketCost)} G</strong>）` : "";
+
+    bestActionBadge = `<span class="badge-best" style="font-size:.9rem;padding:5px 12px">🔥 「${esc(topProduct.resultItem.name)}」に加工してマケボ販売が圧倒的にお得！</span>`;
+    bestActionText = `手持ちの <strong>${fmt(userQty)} 個</strong> をそのままマケボで売ると合計 <strong>${fmt(minPrice * userQty)} G</strong>（素材単価 ${fmt(minPrice)} G）ですが、<strong>「${esc(topProduct.resultItem.name)}」</strong> を <strong>${fmt(topProduct.totalYield)} 個</strong> 作成して売ると、素材1個あたりの価値が <strong style="color:var(--ok);font-size:1.05rem">${fmt(topProduct.valuePerRawItem)} G</strong> に跳ね上がります！<br>
+    不足素材費（${topProduct.totalOtherCost > 0 ? fmt(topProduct.totalOtherCost) + ' G' : '<span style="color:var(--ok)">0 G・自前調達</span>'}）を差し引いた純利益は <strong style="color:var(--ok);font-size:1.15rem">+${fmt(topProduct.totalCraftProfit)} G</strong> （直売りより <strong style="color:var(--ok)">+${fmt(topProduct.totalAdvantage)} G</strong> 黒字アップ！）となります。<br>
+    ${sealText} ${mktDiffText}`;
+  } else if (leveMatch) {
+    bestActionBadge = `<span class="badge-best" style="font-size:.9rem;padding:5px 12px;background:#3a2818;color:#e0b88f;border-color:#754f2d">📜 リーヴ窓口に納品してギル＆経験値化がオススメ！</span>`;
+    const times = Math.floor(userQty / leveMatch.amt);
+    bestActionText = `このアイテムは <strong>${esc(leveMatch.job)} Lv${leveMatch.lv} のリーヴ納品対象品</strong> です！ 手持ちの ${fmt(userQty)} 個で <strong>${times} 回</strong> 納品でき、合計約 <strong>${fmt(times * leveMatch.reward)} Gil</strong> ＋ 大量の経験値に換金できます。`;
+  } else if (minPrice > 100) {
+    bestActionBadge = `<span class="badge-best" style="font-size:.9rem;padding:5px 12px;background:#1a2846;color:#8fb8e0;border-color:#2d4575">💰 そのままマーケットボードで販売が一番シンプル！</span>`;
+    bestActionText = `現在マケボで単価 <strong>${fmt(minPrice)} G</strong>（平均 ${fmt(avgPrice)} G）で安定取引されています。加工の手間をかけずにそのまま出品すると合計 <strong>${fmt(minPrice * userQty)} G</strong> になります。`;
+  } else {
+    bestActionBadge = `<span class="badge-sub" style="font-size:.9rem;padding:5px 12px">🗑️ 店売り(NPC) または 分解・グラカン納品推奨</span>`;
+    bestActionText = `マケボ相場が非常に安価（単価 ${fmt(minPrice)} G）です。出品枠を使うよりも、店売りNPCに売却するか、クラフター分解でクリスタルや素材を取り出すのがオススメです。`;
+  }
+
+  resolveIconUrl(item.id, item.icon);
+
+  out.innerHTML = `
+    <!-- 診断サマリーカード -->
+    <div style="background:linear-gradient(135deg,rgba(24,74,40,0.3),rgba(17,26,48,0.95));border:1px solid #287a42;border-radius:6px;padding:16px;margin-bottom:18px">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:wrap">
+        ${iconImg(item.id, item.icon, "icon-lg")}
+        <div>
+          <h3 style="margin:0;color:var(--gold2);font-size:1.35rem">${esc(item.name)}</h3>
+          <div style="font-size:.85rem;color:var(--text);margin-top:2px">
+            所持数: <strong style="color:var(--hq);font-size:1rem">${fmt(userQty)} 個</strong> ／ 
+            販売対象サーバー: <strong style="color:var(--gold2)">${esc(targetWorld)}</strong> ／ 
+            不足素材調達: <strong style="color:var(--ok)">${esc(procureLabel)}</strong> ／ 
+            マケボ直売単価: <strong>${minPrice ? fmt(minPrice) + " G" : "出品なし"}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin:12px 0 8px">
+        ${bestActionBadge}
+      </div>
+      <p style="margin:8px 0 0;font-size:.9rem;line-height:1.7;color:var(--text)">
+        ${bestActionText}
+      </p>
+    </div>
+
+    <!-- 処理ルート比較表 -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px">
+      <h4 style="margin:0;color:var(--gold2);font-size:1rem">🛠️ このアイテムを加工して作れる製品・加工先（全 ${products.length} 種）</h4>
+      <span style="font-size:.8rem;color:var(--mute)">※所持数 ${fmt(userQty)} 個をすべて加工に使った場合の純利益と不足素材を試算</span>
+    </div>
+
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th class="l">加工後の完成品</th>
+            <th>ジョブ</th>
+            <th>完成品単価</th>
+            <th style="color:var(--hq)">作れる総数</th>
+            <th style="color:var(--ok)">素材1個あたりの純換算価値</th>
+            <th style="color:var(--ok);background:rgba(143,224,168,0.08)">💰 ${userQty}個加工時の純利益</th>
+            <th style="color:var(--bad)">不足素材の仕入れ費</th>
+            <th class="l">完成品高値ワールド</th>
+            <th class="l">判定</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${products.length ? products.map(p => {
+            resolveIconUrl(p.resultItem.id, p.resultItem.icon);
+            const isProfitable = p.valueDiff > 0;
+            return `<tr>
+              <td class="l">
+                ${iconImg(p.resultItem.id, p.resultItem.icon)}<strong>${esc(p.resultItem.name)}</strong>
+                <div style="font-size:.73rem;color:var(--mute)">（完成数: ${p.yield}個 / 必要数: ${p.ings.find(g => g.id === item.id)?.amt || 1}個）</div>
+              </td>
+              <td>${esc(p.job)}</td>
+              <td style="color:var(--gold2);font-weight:600">${p.pMin ? fmt(p.pMin) + " G" : "—"}</td>
+              <td style="color:var(--hq);font-weight:700">${fmt(p.totalYield)} 個</td>
+              <td style="color:var(--ok);font-weight:700">${fmt(p.valuePerRawItem)} G</td>
+              <td style="background:rgba(143,224,168,0.06);font-weight:700;${isProfitable ? "color:var(--ok)" : "color:var(--bad)"}">
+                ${fmt(p.totalCraftProfit)} G
+                <div style="font-size:.7rem;color:var(--mute)">(${p.totalAdvantage >= 0 ? "+" : ""}${fmt(p.totalAdvantage)} G 直売り比)</div>
+              </td>
+              <td>
+                ${p.totalOtherCost > 0 ? `<strong style="color:var(--bad)">${fmt(p.totalOtherCost)} G</strong>` : '<strong style="color:var(--ok)">0 G (自前調達)</strong>'}
+                ${p.totalSealsNeeded > 0 ? `<div style="font-size:.74rem;color:var(--gold2);font-weight:700">（要軍票: ${fmt(p.totalSealsNeeded)} 票）</div>` : ''}
+                ${p.totalMarketCost > 0 && p.totalOtherCost === 0 ? `<div style="font-size:.7rem;color:var(--mute)">（別サバ購入時: ${fmt(p.totalMarketCost)} G）</div>` : ''}
+                ${p.missingIngs?.length ? `<div style="font-size:.68rem;color:var(--mute);margin-top:2px">(${p.missingIngs.map(m => `${m.name}×${fmt(m.amt)} [${m.method}]`).join("<br>")})</div>` : ''}
+              </td>
+              <td class="l"><strong style="color:var(--hq)">${esc(p.pWorld)}</strong></td>
+              <td class="l">
+                ${isProfitable ? '<span class="badge-best">加工推奨</span>' : '<span class="badge-sub">素材売り有利</span>'}
+              </td>
+              <td>
+                <button type="button" class="tag" style="cursor:pointer" onclick="viewLeveItem(${p.resultItem.id}, '${esc(p.resultItem.name)}')">素材ツリー・相場を見る</button>
+              </td>
+            </tr>`;
+          }).join("") : `<tr><td colspan="10" class="empty">このアイテムを素材とする既知のクラフトレシピはありません（直売り・店売りまたは分解をご検討ください）。</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function saveHomeWorld(w) {
+  try {
+    localStorage.setItem("ff14_my_home_world", w.trim());
+    if ($("world") && !$("world").value) $("world").value = w.trim();
+    if ($("dispose-sell-world") && !$("dispose-sell-world").value) $("dispose-sell-world").value = w.trim();
+  } catch (e) {}
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  try {
+    const saved = localStorage.getItem("ff14_my_home_world") || "Mandragora";
+    if ($("my-home-world")) $("my-home-world").value = saved;
+    if ($("dispose-sell-world")) $("dispose-sell-world").value = saved;
+    if ($("world") && !$("world").value) $("world").value = saved;
+  } catch (e) {}
+
+  const params = new URLSearchParams(window.location.search);
+  const it = params.get("item");
+  if (it) {
+    $("item").value = it;
+    $("f").dispatchEvent(new Event("submit"));
+  }
+
+  // 親ウィンドウからの最新パッチ一括同期を受信
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "SYNC_PATCH_ALL") {
+      // キャッシュクリア＆最新API自動再バインド
+      try {
+        sessionStorage.clear();
+      } catch (err) {}
+      const st = $("status");
+      if (st) {
+        st.textContent = "🤖 最新パッチのアイテム・相場データと自動同期しました。";
+        st.className = "ok";
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>

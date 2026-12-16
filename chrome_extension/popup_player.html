@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>YouTube Mini Popup Player</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #0f172a;
+  color: #f8fafc;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  user-select: none;
+}
+
+/* ↖️ 画面左上のカスタムリサイズハンドル */
+#nw-resize-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(56, 189, 248, 0.15);
+  border-bottom-right-radius: 8px;
+  border-right: 2px solid #38bdf8;
+  border-bottom: 2px solid #38bdf8;
+  transition: all .15s;
+}
+#nw-resize-handle:hover {
+  background: rgba(56, 189, 248, 0.4);
+  width: 28px;
+  height: 28px;
+}
+#nw-resize-handle::before {
+  content: "↖";
+  font-size: 11px;
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+/* ドラッグ中にiframeにイベントを奪われないための透明マスク */
+#drag-mask {
+  display: none;
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 9998;
+  cursor: nwse-resize;
+}
+
+header {
+  padding: 6px 10px 6px 30px; /* 左上ハンドルのスペース確保 */
+  background: #111827;
+  border-bottom: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.header-title {
+  font-size: 11px;
+  font-weight: bold;
+  color: #f87171;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 170px;
+}
+.header-controls {
+  display: flex;
+  gap: 4px;
+}
+.ctrl-btn {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #94a3b8;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ctrl-btn:hover { background: #334155; color: #fff; }
+.ctrl-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #000;
+}
+.stream-box {
+  width: 100%;
+  flex: 0 0 50%;
+  position: relative;
+  background: #000;
+  border-bottom: 1px solid #1e293b;
+}
+.stream-box iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.chat-box {
+  width: 100%;
+  flex: 1;
+  position: relative;
+  background: #0f172a;
+}
+.chat-box iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+</style>
+</head>
+<body>
+
+<!-- ↖️ 左上リサイズ用ハンドル -->
+<div id="nw-resize-handle" title="ここをマウスでドラッグすると、右下を起点に画面全体が直感的に拡大・縮小します"></div>
+<div id="drag-mask"></div>
+
+<header>
+  <div class="header-title">
+    <span>🔴</span> <span id="popup-title">YouTube 独立小型ポップアップ</span>
+  </div>
+  <div class="header-controls">
+    <button type="button" class="ctrl-btn active" id="btn-both">📺 配信＋コメ</button>
+    <button type="button" class="ctrl-btn" id="btn-stream">🎬 配信</button>
+    <button type="button" class="ctrl-btn" id="btn-chat">💬 コメント</button>
+  </div>
+</header>
+
+<div class="main-content" id="main-content">
+  <div class="stream-box" id="stream-box">
+    <iframe id="stream-iframe" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  </div>
+  <div class="chat-box" id="chat-box">
+    <iframe id="chat-iframe"></iframe>
+  </div>
+</div>
+
+<script src="popup_player.js"></script>
+</body>
+</html>

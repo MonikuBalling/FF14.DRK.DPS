@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FF14 ヘアカタログ（髪型）全集 ＆ 入手手段・自鯖相場トラッカー</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242; --line-focus:#3b82f6;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --text-dim:#64748b;
+  --accent:#3b82f6; --accent-hover:#2563eb; --accent-glow:rgba(59,130,246,0.25);
+  --success:#10b981; --warning:#f59e0b; --danger:#ef4444; --gold:#fbbf24;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background-color:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.6; padding:16px; min-height:100vh;
+}
+.container{max-width:1300px;margin:0 auto}
+
+.card{background:var(--bg-surface);border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:20px}
+.header-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.header-title{font-size:1.35rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:10px}
+.badge{font-size:.75rem;padding:2px 8px;border-radius:4px;background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3)}
+
+/* 制御バー */
+.ctl-bar{
+  background:var(--bg-elevated);border:1px solid var(--line);border-radius:8px;padding:12px 16px;
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;
+}
+.ctl-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctl-group label{font-size:.82rem;color:var(--text-mute);font-weight:600}
+select, input{
+  background:var(--bg-base);border:1px solid var(--line);color:var(--text-main);border-radius:6px;
+  padding:6px 12px;font-size:.84rem;outline:none;
+}
+select:focus, input:focus{border-color:var(--line-focus)}
+
+.btn-action{
+  background:var(--accent);color:#fff;border:none;padding:7px 16px;border-radius:6px;
+  font-size:.84rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  transition:all .15s;box-shadow:0 2px 8px var(--accent-glow);
+}
+.btn-action:hover{background:var(--accent-hover)}
+.btn-action:disabled{opacity:.5;cursor:wait}
+
+/* フィルタータブ */
+.filter-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tab-btn{
+  background:var(--bg-surface);border:1px solid var(--line);color:var(--text-mute);
+  padding:5px 12px;border-radius:6px;font-size:.8rem;font-weight:600;cursor:pointer;
+  transition:all .15s;display:inline-flex;align-items:center;gap:6px;
+}
+.tab-btn:hover{color:var(--text-main);border-color:var(--accent)}
+.tab-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* グリッドカード */
+.hair-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;
+}
+.hair-card{
+  background:var(--bg-surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;
+  transition:all .2s;display:flex;flex-direction:column;position:relative;
+}
+.hair-card:hover{
+  border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,0.3);
+}
+
+.hair-thumb-wrap{
+  width:100%;height:190px;background:#090b0e;position:relative;display:flex;align-items:center;justify-content:center;
+  border-bottom:1px solid var(--line);overflow:hidden;
+}
+.hair-thumb{
+  width:100%;height:100%;object-fit:cover;transition:transform .3s;
+}
+.hair-card:hover .hair-thumb{transform:scale(1.05)}
+
+.patch-badge{
+  position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.75);color:#93c5fd;font-size:.7rem;
+  padding:2px 6px;border-radius:4px;border:1px solid rgba(59,130,246,0.3);backdrop-filter:blur(4px);
+}
+.trade-badge{
+  position:absolute;top:8px;right:8px;font-size:.7rem;padding:2px 6px;border-radius:4px;font-weight:700;
+}
+.badge-can-trade{background:rgba(16,185,129,0.2);color:#34d399;border:1px solid rgba(16,185,129,0.4)}
+.badge-no-trade{background:rgba(239,68,68,0.2);color:#f87171;border:1px solid rgba(239,68,68,0.4)}
+
+.hair-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1;justify-content:space-between}
+.hair-name{font-size:.95rem;font-weight:700;color:var(--text-main)}
+
+/* 入手手段ボックス */
+.source-box{
+  background:var(--bg-base);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:.78rem;
+}
+.source-type{color:var(--gold);font-weight:700;margin-bottom:2px}
+.source-text{color:var(--text-mute);line-height:1.4}
+
+/* 相場情報ボックス */
+.price-box{
+  background:rgba(59,130,246,0.06);border:1px solid rgba(59,130,246,0.25);border-radius:6px;padding:8px 10px;
+  display:flex;justify-content:space-between;align-items:center;font-size:.82rem;
+}
+.price-val{font-size:.95rem;font-weight:700;color:#34d399}
+.price-none{font-size:.8rem;color:var(--text-dim)}
+
+/* 負荷低減セーフティインフォ */
+.polite-notice{
+  background:#090b0e;border:1px solid var(--line);border-radius:6px;padding:8px 14px;
+  font-size:.76rem;color:var(--text-dim);display:flex;justify-content:space-between;align-items:center;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <div class="header-bar">
+      <div class="header-title">
+        <span>💇‍♀️ FF14 ヘアカタログ（髪型）全集 ＆ 入手手段・自鯖相場トラッカー</span>
+        <span class="badge">FFXIV Collect ＆ Universalis連動</span>
+      </div>
+      <div style="font-size:.82rem;color:var(--text-mute)">
+        公式・各APIサーバーへ負荷をかけない低頻度・軽量キャッシュ設計
+      </div>
+    </div>
+
+    <!-- コントロールバー -->
+    <div class="ctl-bar">
+      <div class="ctl-group">
+        <label for="sel-world">自鯖（ホームワールド）:</label>
+        <select id="sel-world" onchange="changeWorld()">
+          <optgroup label="Mana">
+            <option value="Anima">Anima</option>
+            <option value="Asura">Asura</option>
+            <option value="Chocobo">Chocobo</option>
+            <option value="Hades">Hades</option>
+            <option value="Ixion">Ixion</option>
+            <option value="Masamune">Masamune</option>
+            <option value="Pandaemonium">Pandaemonium</option>
+            <option value="Titan">Titan</option>
+          </optgroup>
+          <optgroup label="Meteor">
+            <option value="Belias">Belias</option>
+            <option value="Mandragora" selected>Mandragora</option>
+            <option value="Ramuh">Ramuh</option>
+            <option value="Shinryu">Shinryu</option>
+            <option value="Unicorn">Unicorn</option>
+            <option value="Valefor">Valefor</option>
+            <option value="Yojimbo">Yojimbo</option>
+            <option value="Zeromus">Zeromus</option>
+          </optgroup>
+          <optgroup label="Gaia">
+            <option value="Alexander">Alexander</option>
+            <option value="Bahamut">Bahamut</option>
+            <option value="Durandal">Durandal</option>
+            <option value="Fenrir">Fenrir</option>
+            <option value="Ifrit">Ifrit</option>
+            <option value="Ridill">Ridill</option>
+            <option value="Tiamat">Tiamat</option>
+            <option value="Ultima">Ultima</option>
+          </optgroup>
+          <optgroup label="Elemental">
+            <option value="Aegis">Aegis</option>
+            <option value="Atomos">Atomos</option>
+            <option value="Carbuncle">Carbuncle</option>
+            <option value="Garuda">Garuda</option>
+            <option value="Gungnir">Gungnir</option>
+            <option value="Kujata">Kujata</option>
+            <option value="Tonberry">Tonberry</option>
+            <option value="Typhon">Typhon</option>
+          </optgroup>
+        </select>
+
+        <label for="sel-auto-refresh" style="margin-left:8px">自動更新間隔:</label>
+        <select id="sel-auto-refresh" onchange="changeRefreshInterval()">
+          <option value="0">手動更新のみ（最も親切・推奨）</option>
+          <option value="300000" selected>5分ごと（軽量・低負荷）</option>
+          <option value="600000">10分ごと（安全設計）</option>
+        </select>
+      </div>
+
+      <div class="ctl-group">
+        <span id="sync-status" style="font-size:.78rem;color:var(--text-mute)">相場取得待機中</span>
+        <button type="button" class="btn-action" id="btn-refresh" onclick="refreshAllData(true)">
+          🔄 相場・新着を更新
+        </button>
+      </div>
+    </div>
+
+    <!-- 負荷対策ポリシーインフォ -->
+    <div class="polite-notice" style="margin-bottom:14px">
+      <div>
+        <span>🛡️ <strong>サーバー負荷配慮ポリシー</strong>: Universalisの一括エンドポイント（GET /Japan/ids）を1回のみ呼出。連続リクエストを排除し、キャッシュ（有効期限5分）を優先適用します。</span>
+      </div>
+      <div id="cache-time-label">前回更新: 未取得</div>
+    </div>
+
+    <!-- フィルタータブ -->
+    <div class="filter-tabs">
+      <button type="button" class="tab-btn active" onclick="filterHair('all', this)">🌟 すべて表示 (<span id="cnt-all">0</span>)</button>
+      <button type="button" class="tab-btn" onclick="filterHair('trade', this)">💰 マケボ取引可能 (<span id="cnt-trade">0</span>)</button>
+      <button type="button" class="tab-btn" onclick="filterHair('gold_saucer', this)">🎪 ゴールドソーサー (<span id="cnt-gs">0</span>)</button>
+      <button type="button" class="tab-btn" onclick="filterHair('dungeon', this)">⚔️ ディープダンジョン/特殊 (<span id="cnt-dd">0</span>)</button>
+      <button type="button" class="tab-btn" onclick="filterHair('island', this)">🏝️ 無人島・復興 (<span id="cnt-island">0</span>)</button>
+      <button type="button" class="tab-btn" onclick="filterHair('store', this)">💎 オンラインストア (<span id="cnt-store">0</span>)</button>
+    </div>
+
+    <!-- 髪型グリッド -->
+    <div id="hair-grid" class="hair-grid">
+      <!-- JSで展開 -->
+    </div>
+  </div>
+</div>
+
+<script>
+// 代表的・人気ヘアカタログカタログマスター（パッチ7.x最新含む）
+const HAIRSTYLES_MASTER = [
+  {
+    id: 637,
+    name: "ハーフアップボブ",
+    patch: "7.5",
+    itemId: 51747,
+    tradeable: true,
+    sourceType: "ビーストマスター",
+    sourceText: "低純度ビーストコア500個 / Crucible of the Unbroken",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F250000%2F250105_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 638,
+    name: "ブレイドバン",
+    patch: "7.5",
+    itemId: 52440,
+    tradeable: true,
+    sourceType: "蜃気楼の島",
+    sourceText: "魔の護符40個 / 宝箱(ブロンズ/シルバー)",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F250000%2F250104_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 550,
+    name: "シンプルストレート",
+    patch: "7.35",
+    itemId: 46798,
+    tradeable: true,
+    sourceType: "ディープダンジョン",
+    sourceText: "Pilgrim's Traverse 埋もれた財宝",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131297_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 486,
+    name: "ハーフツインテール",
+    patch: "7.15",
+    itemId: 44507,
+    tradeable: true,
+    sourceType: "滅アライアンスレイド",
+    sourceText: "滅暗闇の雲激闘戦 / ソリューション・ナイン交換",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131291_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 485,
+    name: "ウェイビーボブ",
+    patch: "7.1",
+    itemId: 44506,
+    tradeable: true,
+    sourceType: "トレジャーハント",
+    sourceText: "宝物庫 セノーテ・ジャジャグラル / ボルト・オネイロン",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131290_hr1.tex",
+    cat: "trade"
+  },
+  {
+    id: 483,
+    name: "ソフトツーブロック",
+    patch: "7.0",
+    itemId: 43606,
+    tradeable: true,
+    sourceType: "トレジャーハント",
+    sourceText: "古ぼけた地図G17 / G16 ドロップ",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131289_hr1.tex",
+    cat: "trade"
+  },
+  {
+    id: 419,
+    name: "サイドテール",
+    patch: "5.55",
+    itemId: 33706,
+    tradeable: true,
+    sourceType: "ボズヤ・ザトゥノル",
+    sourceText: "ザトゥノル・ロックボックス",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131278_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 420,
+    name: "２Ｂ",
+    patch: "5.5",
+    itemId: 33707,
+    tradeable: true,
+    sourceType: "アライアンスレイド",
+    sourceText: "希望ノ砲台：「塔」ドロップ",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131279_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 421,
+    name: "９Ｓ",
+    patch: "5.5",
+    itemId: 33708,
+    tradeable: true,
+    sourceType: "アライアンスレイド",
+    sourceText: "希望ノ砲台：「塔」ドロップ",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131280_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 66,
+    name: "ドーンブレイド",
+    patch: "5.45",
+    itemId: 32835,
+    tradeable: true,
+    sourceType: "グンヒルド・ディルーブラム",
+    sourceText: "グンヒルド周回 / ボズヤ金貨交換",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131276_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 397,
+    name: "編込カチューシャ",
+    patch: "4.45",
+    itemId: 24233,
+    tradeable: true,
+    sourceType: "エウレカ・ピューロス編",
+    sourceText: "しあわせうさぎの財宝箱",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131266_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 267,
+    name: "ギラバニアンブレイド",
+    patch: "4.35",
+    itemId: 23369,
+    tradeable: true,
+    sourceType: "アメノミハシラ",
+    sourceText: "埋もれた財宝【弐】",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131263_hr1.tex",
+    cat: "dungeon"
+  },
+  {
+    id: 280,
+    name: "セイントウィング",
+    patch: "5.31",
+    itemId: 31406,
+    tradeable: true,
+    sourceType: "イシュガルド復興",
+    sourceText: "蒼天街振興券1,800枚 / フェトゥ景品",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131274_hr1.tex",
+    cat: "island"
+  },
+  {
+    id: 72,
+    name: "アシンメトリー",
+    patch: "5.21",
+    itemId: 30113,
+    tradeable: true,
+    sourceType: "イシュガルド復興",
+    sourceText: "蒼天街振興券1,800枚 / フェトゥ景品",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131273_hr1.tex",
+    cat: "island"
+  },
+  {
+    id: 79,
+    name: "レジェンド",
+    patch: "5.11",
+    itemId: 28615,
+    tradeable: true,
+    sourceType: "イシュガルド復興",
+    sourceText: "蒼天街振興券1,800枚",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131272_hr1.tex",
+    cat: "island"
+  },
+  {
+    id: 442,
+    name: "ラフポニーテール",
+    patch: "6.2",
+    itemId: 38443,
+    tradeable: false,
+    sourceType: "無人島開拓",
+    sourceText: "おみせやさん 青船貨6,000枚",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131283_hr1.tex",
+    cat: "island"
+  },
+  {
+    id: 441,
+    name: "ハイポニーテール",
+    patch: "6.2",
+    itemId: 38442,
+    tradeable: false,
+    sourceType: "無人島開拓",
+    sourceText: "おみせやさん 青船貨6,000枚",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131282_hr1.tex",
+    cat: "island"
+  },
+  {
+    id: 413,
+    name: "クラシカルロングヘア",
+    patch: "5.0",
+    itemId: 27970,
+    tradeable: false,
+    sourceType: "ゴールドソーサー",
+    sourceText: "景品交換窓口 30,000 MGP",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131271_hr1.tex",
+    cat: "gold_saucer"
+  },
+  {
+    id: 230,
+    name: "ラムザ＆アルマ",
+    patch: "4.45",
+    itemId: 24801,
+    tradeable: false,
+    sourceType: "ゴールドソーサー",
+    sourceText: "景品交換窓口 50,000 MGP (要オーボンヌクリア)",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131268_hr1.tex",
+    cat: "gold_saucer"
+  },
+  {
+    id: 243,
+    name: "ポニーテール",
+    patch: "2.51",
+    itemId: 10084,
+    tradeable: false,
+    sourceType: "ゴールドソーサー",
+    sourceText: "景品交換窓口 8,000 MGP",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131230_hr1.tex",
+    cat: "gold_saucer"
+  },
+  {
+    id: 551,
+    name: "オメガM / オメガF",
+    patch: "7.38",
+    itemId: 46796,
+    tradeable: false,
+    sourceType: "オンラインストア",
+    sourceText: "FFXIV Online Store（課金販売）",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131299_hr1.tex",
+    cat: "store"
+  },
+  {
+    id: 487,
+    name: "サイオンズアーク (グ・ラハ)",
+    patch: "7.1",
+    itemId: 44866,
+    tradeable: false,
+    sourceType: "オンラインストア",
+    sourceText: "FFXIV Online Store（課金販売）",
+    thumb: "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F131000%2F131292_hr1.tex",
+    cat: "store"
+  }
+];
+
+let homeWorld = localStorage.getItem("ff14_my_home_world") || "Mandragora";
+let activeFilter = "all";
+let priceCache = {};
+let lastFetchTime = null;
+let autoRefreshTimer = null;
+
+// カウントバッジ更新
+function updateCounts() {
+  document.getElementById("cnt-all").textContent = HAIRSTYLES_MASTER.length;
+  document.getElementById("cnt-trade").textContent = HAIRSTYLES_MASTER.filter(h => h.tradeable).length;
+  document.getElementById("cnt-gs").textContent = HAIRSTYLES_MASTER.filter(h => h.cat === "gold_saucer").length;
+  document.getElementById("cnt-dd").textContent = HAIRSTYLES_MASTER.filter(h => h.cat === "dungeon").length;
+  document.getElementById("cnt-island").textContent = HAIRSTYLES_MASTER.filter(h => h.cat === "island").length;
+  document.getElementById("cnt-store").textContent = HAIRSTYLES_MASTER.filter(h => h.cat === "store").length;
+}
+
+// サーバーに負荷をかけない一括相場取得（キャッシュ有効期限5分）
+async function refreshAllData(force = false) {
+  const now = Date.now();
+  if (!force && lastFetchTime && (now - lastFetchTime < 300000)) {
+    // 5分以内はキャッシュ利用
+    renderHairGrid();
+    return;
+  }
+
+  const btn = document.getElementById("btn-refresh");
+  const statusEl = document.getElementById("sync-status");
+  btn.disabled = true;
+  statusEl.textContent = "Universalis相場を1回のみ一括取得中...";
+
+  // 取引可能アイテムのIDのみ抽出
+  const tradeableIds = HAIRSTYLES_MASTER.filter(h => h.tradeable && h.itemId).map(h => h.itemId);
+
+  try {
+    const url = `https://universalis.app/api/v2/Japan/${tradeableIds.join(",")}?entries=5`;
+    const res = await fetch(url);
+    if (res.ok) {
+      const data = await res.json();
+      const items = data.items || {};
+
+      tradeableIds.forEach(id => {
+        const itemInfo = items[id];
+        if (!itemInfo) return;
+
+        let myPrice = null;
+        let minPrice = itemInfo.minPrice || null;
+        let minWorld = "---";
+
+        const listings = itemInfo.listings || [];
+        listings.forEach(l => {
+          if (l.worldName === homeWorld && (!myPrice || l.pricePerUnit < myPrice)) {
+            myPrice = l.pricePerUnit;
+          }
+          if (!minPrice || l.pricePerUnit < minPrice) {
+            minPrice = l.pricePerUnit;
+            minWorld = l.worldName;
+          }
+        });
+
+        priceCache[id] = {
+          myPrice: myPrice || (itemInfo.worldName === homeWorld ? minPrice : null),
+          minPrice: minPrice,
+          minWorld: minWorld,
+          avgPrice: Math.round(itemInfo.averagePrice || 0)
+        };
+      });
+
+      lastFetchTime = Date.now();
+      const dateStr = new Date().toLocaleTimeString();
+      document.getElementById("cache-time-label").textContent = `前回更新: ${dateStr}（低負荷キャッシュ保持）`;
+      statusEl.textContent = `✅ 相場取得完了（${dateStr}）`;
+    }
+  } catch (err) {
+    console.warn("Universalis fetch error:", err);
+    statusEl.textContent = "⚠️ 相場取得エラー（キャッシュまたは次回再試行）";
+  } finally {
+    btn.disabled = false;
+    renderHairGrid();
+  }
+}
+
+function renderHairGrid() {
+  const container = document.getElementById("hair-grid");
+  container.innerHTML = "";
+
+  const list = HAIRSTYLES_MASTER.filter(h => {
+    if (activeFilter === "all") return true;
+    if (activeFilter === "trade") return h.tradeable;
+    return h.cat === activeFilter;
+  });
+
+  list.forEach(h => {
+    const card = document.createElement("div");
+    card.className = "hair-card";
+
+    const pData = h.tradeable && priceCache[h.itemId] ? priceCache[h.itemId] : null;
+
+    let priceHtml = "";
+    if (h.tradeable) {
+      if (pData) {
+        const myPriceStr = pData.myPrice ? Number(pData.myPrice).toLocaleString() + " ギル" : "出品なし";
+        const minPriceStr = pData.minPrice ? Number(pData.minPrice).toLocaleString() + " ギル" : "---";
+        priceHtml = `
+          <div class="price-box">
+            <div>
+              <div style="font-size:.7rem;color:var(--text-dim)">自鯖最安 (${escapeHtml(homeWorld)})</div>
+              <div class="price-val">${myPriceStr}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:.7rem;color:var(--text-dim)">全サバ最安: ${escapeHtml(pData.minWorld)}</div>
+              <div style="font-size:.82rem;color:var(--gold);font-weight:600">${minPriceStr}</div>
+            </div>
+          </div>
+        `;
+      } else {
+        priceHtml = `
+          <div class="price-box">
+            <span style="font-size:.75rem;color:var(--text-mute)">相場データ取得中...</span>
+          </div>
+        `;
+      }
+    } else {
+      priceHtml = `
+        <div class="price-box" style="background:rgba(255,255,255,0.02);border-color:var(--line)">
+          <span class="price-none">🚫 マーケット取引不可（自力入手限定）</span>
+        </div>
+      `;
+    }
+
+    const tradeBadge = h.tradeable 
+      ? `<span class="trade-badge badge-can-trade">取引可能</span>` 
+      : `<span class="trade-badge badge-no-trade">EX / 取引不可</span>`;
+
+    card.innerHTML = `
+      <div class="hair-thumb-wrap">
+        <span class="patch-badge">Patch ${h.patch}</span>
+        ${tradeBadge}
+        <img src="${h.thumb}" alt="${escapeHtml(h.name)}" class="hair-thumb" loading="lazy" onerror="this.src='https://placehold.co/400x300/181b22/60a5fa?text=Hairstyle'">
+      </div>
+      <div class="hair-body">
+        <div class="hair-name">ヘアカタログ: ${escapeHtml(h.name)}</div>
+        <div class="source-box">
+          <div class="source-type">📍 ${escapeHtml(h.sourceType)}</div>
+          <div class="source-text">${escapeHtml(h.sourceText)}</div>
+        </div>
+        ${priceHtml}
+      </div>
+    `;
+
+    container.appendChild(card);
+  });
+}
+
+function filterHair(type, btn) {
+  activeFilter = type;
+  document.querySelectorAll(".filter-tabs .tab-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  renderHairGrid();
+}
+
+function changeWorld() {
+  homeWorld = document.getElementById("sel-world").value;
+  localStorage.setItem("ff14_my_home_world", homeWorld);
+  renderHairGrid();
+}
+
+function changeRefreshInterval() {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+  const val = parseInt(document.getElementById("sel-auto-refresh").value, 10);
+  if (val > 0) {
+    autoRefreshTimer = setInterval(() => {
+      refreshAllData(false);
+    }, val);
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("sel-world").value = homeWorld;
+  updateCounts();
+  renderHairGrid();
+  refreshAllData(true);
+  changeRefreshInterval();
+});
+</script>
+
+</body>
+</html>

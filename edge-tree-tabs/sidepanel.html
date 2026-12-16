@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>Tree Style Tabs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="header-title">Tree Tabs</div>
+    <div class="header-actions">
+      <button id="btn-batch-mode" title="一括選択モードの切替" class="btn-icon">☑</button>
+      <button id="btn-new-tab" title="新しいタブを開く" class="btn-icon">＋</button>
+      <button id="btn-settings" title="設定" class="btn-icon">⚙</button>
+    </div>
+  </header>
+
+  <!-- 設定パネル（歯車クリックで表示/非表示） -->
+  <div id="settings-panel" class="settings-panel hidden">
+    <div class="settings-header">
+      <span>ツリータブ設定</span>
+      <button id="btn-close-settings" class="btn-icon-sm">&times;</button>
+    </div>
+    <div class="settings-body">
+      <label class="setting-item">
+        <input type="checkbox" id="setting-dark-mode">
+        <span>ダークモード強制</span>
+      </label>
+      <label class="setting-item">
+        <input type="checkbox" id="setting-auto-collapse" checked>
+        <span>子タブを持つ親タブの折りたたみ矢印を表示</span>
+      </label>
+      <label class="setting-item">
+        <input type="checkbox" id="setting-show-count" checked>
+        <span>折りたたみ時に子タブ数を表示</span>
+      </label>
+      <div class="setting-item-block">
+        <span class="setting-label">フォントサイズ</span>
+        <select id="setting-font-size" class="setting-select">
+          <option value="12">小 (12px)</option>
+          <option value="13" selected>中 (13px)</option>
+          <option value="14">大 (14px)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 複数選択時の一括操作バー -->
+  <div id="batch-bar" class="batch-bar hidden">
+    <span id="batch-count">0 件選択中</span>
+    <div class="batch-buttons">
+      <button id="btn-select-all" class="btn-text">全選択</button>
+      <button id="btn-close-selected" class="btn-text btn-danger">選択を閉じる</button>
+    </div>
+  </div>
+
+  <main id="tab-tree" class="tab-tree-container">
+    <!-- タブ一覧がここに動的に生成されます -->
+  </main>
+
+  <!-- 右クリックコンテキストメニュー -->
+  <div id="context-menu" class="context-menu hidden">
+    <div class="menu-item" id="menu-close-this">このタブを閉じる</div>
+    <div class="menu-item" id="menu-close-tree">このツリー（配下含む）を閉じる</div>
+    <div class="menu-separator"></div>
+    <div class="menu-item" id="menu-close-above">このタブより上を閉じる</div>
+    <div class="menu-item" id="menu-close-below">このタブより下を閉じる</div>
+    <div class="menu-item" id="menu-close-others">他のタブをすべて閉じる</div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>
