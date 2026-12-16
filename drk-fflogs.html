@@ -221,6 +221,21 @@ tr:hover td{background:rgba(168,85,247,0.06)}
     </div>
 
     <div id="ai-analysis-result" style="display:none;background:var(--bg-base);border:1px solid rgba(168,85,247,0.35);border-radius:8px;padding:14px;font-size:.84rem;line-height:1.65;white-space:pre-wrap"></div>
+
+    <!-- ワンボタン画面録画＆そのままAI解析 -->
+    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:16px">
+      <div style="font-weight:700;color:#f87171;font-size:.95rem;margin-bottom:6px">🔴 ワンボタン FF14 画面録画 ＆ そのままAIスキル回し解析（限定公開・非公開OK）</div>
+      <p style="font-size:.8rem;color:var(--text-mute);margin-bottom:10px">
+        「録画開始」を押して FF14 のウィンドウを選ぶだけで録画できます。録画を止めると、そのまま他人に公開せずにAIでスキル回しを解析できます。
+      </p>
+      <div class="btn-row" style="margin-bottom:12px">
+        <button type="button" id="btn-rec-start" class="btn-primary" style="background:linear-gradient(135deg,#dc2626,#b91c1c)" onclick="startScreenRecord()">🔴 FF14 画面録画を開始</button>
+        <button type="button" id="btn-rec-stop" class="btn-secondary" style="display:none;border-color:#ef4444;color:#f87171" onclick="stopScreenRecord()">⏹️ 録画停止 (<span id="rec-timer">00:00</span>)</button>
+        <a id="btn-rec-download" class="btn-secondary" style="display:none" download="ff14_drk_play.webm">💾 録画をPCに保存</a>
+        <button type="button" id="btn-rec-analyze" class="btn-primary" style="display:none" onclick="analyzeRecordedVideo()">🤖 この録画をAIで解析する</button>
+      </div>
+      <video id="rec-preview" controls style="display:none;width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#000"></video>
+    </div>
   </div>
 </div>
 
@@ -425,6 +440,128 @@ async function analyzeYoutubeWithGemini() {
     out.textContent = text;
   } catch (err) {
     out.textContent = `❌ 解析エラー: ${err.message}\n※限定公開・非公開動画は外部APIから読み込めない場合があります。公開設定またはテスト用公開動画でお試しください。`;
+  }
+}
+
+// ==========================================
+// 🔴 ワンボタン FF14 画面録画 ＆ そのままAI解析
+// ==========================================
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordedBlob = null;
+let recInterval = null;
+let recSeconds = 0;
+
+window.addEventListener("DOMContentLoaded", () => {
+  const savedGem = localStorage.getItem("ff14_gemini_api_key") || "";
+  const gemEl = document.getElementById("gemini-api-key");
+  if (gemEl && savedGem) gemEl.value = savedGem;
+});
+
+async function startScreenRecord() {
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    recordedChunks = [];
+    recordedBlob = null;
+
+    const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp8") ? "video/webm;codecs=vp8" : "video/webm";
+    mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1500000 });
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      clearInterval(recInterval);
+      stream.getTracks().forEach(t => t.stop());
+
+      recordedBlob = new Blob(recordedChunks, { type: "video/webm" });
+      const url = URL.createObjectURL(recordedBlob);
+
+      const preview = document.getElementById("rec-preview");
+      preview.src = url;
+      preview.style.display = "block";
+
+      const dlBtn = document.getElementById("btn-rec-download");
+      dlBtn.href = url;
+      dlBtn.style.display = "inline-flex";
+
+      document.getElementById("btn-rec-analyze").style.display = "inline-flex";
+      document.getElementById("btn-rec-start").style.display = "inline-flex";
+      document.getElementById("btn-rec-stop").style.display = "none";
+    };
+
+    stream.getVideoTracks()[0].onended = () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") stopScreenRecord();
+    };
+
+    mediaRecorder.start(1000);
+    recSeconds = 0;
+    document.getElementById("rec-timer").textContent = "00:00";
+    recInterval = setInterval(() => {
+      recSeconds++;
+      const m = String(Math.floor(recSeconds / 60)).padStart(2, "0");
+      const s = String(recSeconds % 60).padStart(2, "0");
+      document.getElementById("rec-timer").textContent = `${m}:${s}`;
+    }, 1000);
+
+    document.getElementById("btn-rec-start").style.display = "none";
+    document.getElementById("btn-rec-stop").style.display = "inline-flex";
+  } catch (err) {
+    alert("画面録画がキャンセルされたか、ブラウザが対応していません。");
+  }
+}
+
+function stopScreenRecord() {
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+  }
+}
+
+async function analyzeRecordedVideo() {
+  const apiKey = document.getElementById("gemini-api-key").value.trim();
+  const out = document.getElementById("ai-analysis-result");
+
+  if (!recordedBlob) {
+    alert("先に画面録画を行ってください。");
+    return;
+  }
+  if (!apiKey) {
+    alert("AI解析を使うには上の欄に Gemini API キーを入力してください（Google AI Studio で無料取得できます）。");
+    return;
+  }
+
+  localStorage.setItem("ff14_gemini_api_key", apiKey);
+  out.style.display = "block";
+  out.textContent = "🤖 録画した映像をAIに送信して、暗黒騎士のスキル回しを解析中です...";
+
+  try {
+    const base64Data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(recordedBlob);
+    });
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: "video/webm", data: base64Data } },
+            { text: "このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ録画を分析し、日本語で分かりやすく評価・アドバイスしてください。\n1. 開幕・バーストのスキル回しやアビリティの挟み方\n2. GCD（攻撃の手）が止まっている箇所や改善できるポイント\n3. 暗黒バフ・MP・ブラッドゲージ・ブラックナイトなどの活用状況" }
+          ]
+        }]
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || `APIエラー (${res.status})`);
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "解析結果を取得できませんでした。";
+    out.textContent = text;
+  } catch (err) {
+    out.textContent = `❌ 解析エラー: ${err.message}\n※長時間の録画でファイルサイズが大きすぎる場合（20MB超）は、1〜3分程度の区切りで録画するとスムーズに解析できます。`;
   }
 }
 </script>
