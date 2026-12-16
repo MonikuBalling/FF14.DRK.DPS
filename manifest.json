@@ -1,0 +1,16 @@
+{
+  "name": "暗黒騎士 (DRK) FF Logs & AI解析ハブ",
+  "short_name": "DRK Hub",
+  "start_url": "drk-fflogs.html",
+  "display": "standalone",
+  "background_color": "#121418",
+  "theme_color": "#121418",
+  "description": "FF14 暗黒騎士専用のFF Logsランキング・YouTube録画・AIギミック＆スキル回し解析アプリ",
+  "icons": [
+    {
+      "src": "https://lds-img.finalfantasyxiv.com/promo/h/8/5_4LhQ_d_V2Y8z_K_3F52N8l4s.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
