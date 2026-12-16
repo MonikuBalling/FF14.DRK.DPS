@@ -541,7 +541,76 @@ function buildDrkAnalysisPrompt() {
     : "スキル回し・DPS最大化特化";
   const targetLine = contentName ? `対象コンテンツ: ${contentName}\n` : "";
 
-  return `このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ映像を分析し、日本語で分かりやすく評価・アドバイスしてください。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n【解析してほしい項目】\n1. 主要ギミックの解説と撮影者の動き（${ruleLabel}に基づき、動画内の各フェーズで「どういうギミックが来ているか」「タンク[MT/ST]はどこに立ってどう処理しているか」をタイムスタンプ付きで詳しく解説）\n2. ギミック失敗・被弾・立ち位置ミスの特定（デバフ付与・被ダメ・死亡・ワイプの瞬間があれば、何分何秒頃で何が原因だったか、どう動くべきだったかを具体的に指摘）\n3. 暗黒騎士のスキル回し（開幕・2分バースト、アビリティの挟み方、GCDが止まっている箇所）\n4. 暗黒バフ・MP・ブラッドゲージ・ブラックナイト（TBN）や軽減バフの活用状況`;
+  return `このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "ブラッドデリリアム・ソルトアース・影身具現等の消化状況" },\n    { "title": "「暗黒」バフ維持・MP/ゲージ管理", "percent": 100, "status": "okまたはwarn", "detail": "暗黒維持やMP・ブラッドゲージ溢れの有無" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ]\n}`;
+}
+
+function renderStructuredAnalysis(rawText, outEl) {
+  try {
+    const cleaned = rawText.replace(/```json\s*/gi, "").replace(/```\s*/g, "").trim();
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error("not json");
+    const data = JSON.parse(jsonMatch[0]);
+
+    const checklistHtml = (data.checklist || []).map(c => {
+      const pct = Math.max(0, Math.min(100, Number(c.percent) || 0));
+      const isOk = c.status === "ok" || pct >= 95;
+      const barColor = isOk ? "#10b981" : (pct >= 80 ? "#f59e0b" : "#ef4444");
+      return `
+        <div style="background:var(--bg-surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-weight:700;color:${isOk ? '#34d399' : '#f87171'}">${isOk ? '✅' : '❌'} ${c.title}</span>
+            <span style="font-weight:700;color:${barColor}">${pct}%</span>
+          </div>
+          <div style="height:6px;background:var(--bg-base);border-radius:3px;overflow:hidden;margin-bottom:6px">
+            <div style="width:${pct}%;height:100%;background:${barColor}"></div>
+          </div>
+          <div style="font-size:.78rem;color:var(--text-mute)">${c.detail || ""}</div>
+        </div>
+      `;
+    }).join("");
+
+    const suggestionsHtml = (data.suggestions || []).map(s => {
+      const isMajor = s.severity === "major";
+      const badgeColor = isMajor ? "#ef4444" : (s.severity === "medium" ? "#f59e0b" : "#3b82f6");
+      const badgeLabel = isMajor ? "🔺 重大" : (s.severity === "medium" ? "🟡 注意" : "💡 改善");
+      return `
+        <div style="background:var(--bg-surface);border-left:4px solid ${badgeColor};border-radius:6px;padding:10px 12px;margin-bottom:8px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <span style="background:${badgeColor};color:#fff;font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:4px">${badgeLabel}</span>
+            <strong style="color:#fff;font-size:.86rem">${s.title}</strong>
+          </div>
+          <div style="font-size:.8rem;color:var(--text-mute)">${s.detail || ""}</div>
+        </div>
+      `;
+    }).join("");
+
+    const gimmicksHtml = (data.gimmicks || []).map(g => `
+      <div style="background:var(--bg-surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <span style="background:rgba(59,130,246,0.2);color:#93c5fd;font-size:.72rem;font-weight:700;padding:2px 7px;border-radius:4px">${g.time || ""}</span>
+          <strong style="color:#fff;font-size:.86rem">${g.name || ""}</strong>
+        </div>
+        <div style="font-size:.8rem;color:var(--text-main);margin-bottom:4px"><strong>📘 ギミック・処理法：</strong>${g.mechanic || ""}</div>
+        <div style="font-size:.8rem;color:var(--gold)"><strong>🎯 動きの評価：</strong>${g.evaluation || ""}</div>
+      </div>
+    `).join("");
+
+    outEl.style.whiteSpace = "normal";
+    outEl.innerHTML = `
+      <div style="margin-bottom:12px;padding:10px 12px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);border-radius:8px;color:#f3e8ff;font-weight:700">
+        📝 総評：${data.summary || "解析完了"}
+      </div>
+      <div style="font-weight:700;color:#fff;margin:10px 0 6px">📊 チェックリスト（XIVAnalysis風）</div>
+      ${checklistHtml}
+      <div style="font-weight:700;color:#fff;margin:12px 0 6px">🚨 改善提案（優先度順）</div>
+      ${suggestionsHtml || '<div style="color:var(--text-mute);font-size:.8rem">特に大きな改善提案はありません。</div>'}
+      <div style="font-weight:700;color:#fff;margin:12px 0 6px">🗺️ ギミック解説＆動きの評価</div>
+      ${gimmicksHtml}
+    `;
+  } catch (e) {
+    outEl.style.whiteSpace = "pre-wrap";
+    outEl.textContent = rawText;
+  }
 }
 
 async function searchYoutubeVideos() {
@@ -667,7 +736,7 @@ async function analyzeYoutubeWithGemini() {
       { file_data: { file_uri: ytUrl } },
       { text: buildDrkAnalysisPrompt() }
     ]);
-    out.textContent = text;
+    renderStructuredAnalysis(text, out);
   } catch (err) {
     out.textContent = `❌ 解析エラー: ${err.message}\n※限定公開・非公開動画は外部APIから読み込めない場合があります。公開設定またはテスト用公開動画でお試しください。`;
   }
@@ -778,7 +847,7 @@ async function analyzeRecordedVideo() {
       { inline_data: { mime_type: "video/webm", data: base64Data } },
       { text: buildDrkAnalysisPrompt() }
     ]);
-    out.textContent = text;
+    renderStructuredAnalysis(text, out);
   } catch (err) {
     out.textContent = `❌ 解析エラー: ${err.message}\n※長時間の録画でファイルサイズが大きすぎる場合（20MB超）は、1〜3分程度の区切りで録画するとスムーズに解析できます。`;
   }
