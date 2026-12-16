@@ -531,6 +531,29 @@ function extractYoutubeId(input) {
   return m ? m[1] : null;
 }
 
+const DRK_SKILL_ICONS = {
+  "ブラッドデリリアム": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003078_hr1.tex",
+  "影身具現": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003087_hr1.tex",
+  "ソルトアース": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003075_hr1.tex",
+  "カーヴ・アンド・スピット": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003076_hr1.tex",
+  "シャドウブリンガー": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003091_hr1.tex",
+  "漆黒の剣": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003084_hr1.tex",
+  "ブラッドスピラー": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003080_hr1.tex",
+  "ディセスティーム": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003095_hr1.tex",
+  "ブラックナイト": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003081_hr1.tex",
+  "ランパート": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F000000%2F000801_hr1.tex",
+  "シャドウウォール": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003073_hr1.tex",
+  "ダークマインド": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003071_hr1.tex",
+  "剛力の幻薬": "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F020000%2F020701_hr1.tex"
+};
+
+function renderSkillIcons(skills) {
+  return (skills || []).map(name => {
+    const src = DRK_SKILL_ICONS[name] || "https://v2.xivapi.com/api/asset?format=webp&path=ui%2Ficon%2F003000%2F003078_hr1.tex";
+    return `<span title="${name}" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px;margin-right:4px"><img src="${src}" alt="${name}" style="width:28px;height:28px;border-radius:4px;border:1px solid #475569"><span style="font-size:.62rem;color:var(--text-mute);max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</span></span>`;
+  }).join("");
+}
+
 function buildDrkAnalysisPrompt() {
   const rule = document.getElementById("sel-gimmick-rule")?.value || "game8";
   const contentName = (document.getElementById("gimmick-content-name")?.value || "").trim();
@@ -541,7 +564,7 @@ function buildDrkAnalysisPrompt() {
     : "スキル回し・DPS最大化特化";
   const targetLine = contentName ? `対象コンテンツ: ${contentName}\n` : "";
 
-  return `このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "ブラッドデリリアム・ソルトアース・影身具現等の消化状況" },\n    { "title": "「暗黒」バフ維持・MP/ゲージ管理", "percent": 100, "status": "okまたはwarn", "detail": "暗黒維持やMP・ブラッドゲージ溢れの有無" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ]\n}`;
+  return `このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "ブラッドデリリアム・ソルトアース・影身具現等の消化状況" },\n    { "title": "「暗黒」バフ維持・MP/ゲージ管理", "percent": 100, "status": "okまたはwarn", "detail": "暗黒維持やMP・ブラッドゲージ溢れの有無" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ],\n  "skill_windows": [\n    { "time": "00:06", "type": "ブラッドデリリアム / 影身具現 / 幻薬", "skills": ["ブラッドデリリアム", "影身具現", "漆黒の剣", "ソルトアース", "カーヴ・アンド・スピット", "シャドウブリンガー"], "complete": true, "note": "完走・または中断理由" }\n  ]\n}`;
 }
 
 function renderStructuredAnalysis(rawText, outEl) {
@@ -595,6 +618,16 @@ function renderStructuredAnalysis(rawText, outEl) {
       </div>
     `).join("");
 
+    const windowsHtml = (data.skill_windows || []).map(w => `
+      <tr>
+        <td style="white-space:nowrap;font-weight:700;color:#93c5fd">${w.time || ""}</td>
+        <td style="font-size:.76rem;color:var(--text-mute)">${w.type || ""}</td>
+        <td><div style="display:flex;flex-wrap:wrap;gap:4px">${renderSkillIcons(w.skills)}</div></td>
+        <td style="text-align:center">${w.complete ? '<span style="color:#34d399;font-weight:700">✅</span>' : '<span style="color:#f87171;font-weight:700">❌</span>'}</td>
+        <td style="font-size:.76rem;color:var(--text-mute)">${w.note || ""}</td>
+      </tr>
+    `).join("");
+
     outEl.style.whiteSpace = "normal";
     outEl.innerHTML = `
       <div style="margin-bottom:12px;padding:10px 12px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);border-radius:8px;color:#f3e8ff;font-weight:700">
@@ -604,6 +637,13 @@ function renderStructuredAnalysis(rawText, outEl) {
       ${checklistHtml}
       <div style="font-weight:700;color:#fff;margin:12px 0 6px">🚨 改善提案（優先度順）</div>
       ${suggestionsHtml || '<div style="color:var(--text-mute);font-size:.8rem">特に大きな改善提案はありません。</div>'}
+      <div style="font-weight:700;color:#fff;margin:12px 0 6px">⚔️ バースト・主要スキル使用状況（アイコン付き）</div>
+      <div style="overflow-x:auto;margin-bottom:12px">
+        <table>
+          <thead><tr><th>タイム</th><th>種別</th><th>使用スキル</th><th>完走</th><th>メモ</th></tr></thead>
+          <tbody>${windowsHtml || '<tr><td colspan="5" style="color:var(--text-mute)">データなし</td></tr>'}</tbody>
+        </table>
+      </div>
       <div style="font-weight:700;color:#fff;margin:12px 0 6px">🗺️ ギミック解説＆動きの評価</div>
       ${gimmicksHtml}
     `;
