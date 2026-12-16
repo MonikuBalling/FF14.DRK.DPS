@@ -982,6 +982,29 @@ async function uploadToYoutubeUnlisted() {
     resBox.innerHTML = `<span style="color:#f87171">❌ アップロード失敗: ${err.message}</span>`;
   }
 }
+
+async function translateXivaEnglish() {
+  const text = (document.getElementById("xiva-en-input").value || "").trim();
+  const apiKey = document.getElementById("gemini-api-key").value.trim();
+  const out = document.getElementById("xiva-ja-out");
+  if (!text) {
+    alert("翻訳したい英語の文章を貼り付けてください。");
+    return;
+  }
+  if (!apiKey) {
+    alert("翻訳には Gemini API キーが必要です。");
+    return;
+  }
+  out.style.display = "block";
+  out.textContent = "🔄 FF14の自然な日本語に翻訳中...";
+  try {
+    const prompt = `あなたはFF14（ファイナルファンタジーXIV）の熟練暗黒騎士プレイヤーです。以下の XIVAnalysis の英語アドバイスを、直訳ではなくFF14プレイヤーが普段使う自然な日本語（影身具現、ブラッドデリリアム、ブラックナイト、GCD食い込み、バースト等）に翻訳し、「要するに何をどう直せばいいか」を分かりやすく教えてください。\n\n${text}`;
+    const res = await callGeminiWithFallback(apiKey, [{ text: prompt }]);
+    out.textContent = res;
+  } catch (err) {
+    out.textContent = `❌ 翻訳エラー: ${err.message}`;
+  }
+}
 </script>
 </body>
 </html>
