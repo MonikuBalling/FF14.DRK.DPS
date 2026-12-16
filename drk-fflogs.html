@@ -368,15 +368,16 @@ function generateSyncQr() {
     gem: document.getElementById("gemini-api-key").value.trim()
   };
   const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-  const syncUrl = `https://monikuballing.github.io/FF14.DRK.DPS/drk-fflogs.html#sync=${encoded}`;
-  document.getElementById("qr-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(syncUrl)}`;
+  const syncUrl = `https://monikuballing.github.io/FF14.DRK.DPS/drk-fflogs.html?sync=${encodeURIComponent(encoded)}`;
+  document.getElementById("qr-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(syncUrl)}`;
   document.getElementById("qr-desc").innerHTML = `<span style="color:#34d399;font-weight:700">✅ APIキー入りの引き継ぎQRコードを作成しました！</span><br>スマホのカメラで読み取るだけで、すべてのキーが自動入力・保存されます。`;
 }
 
 window.addEventListener("DOMContentLoaded", () => {
   try {
-    if (location.hash && location.hash.startsWith("#sync=")) {
-      const raw = location.hash.slice(6);
+    const params = new URLSearchParams(location.search);
+    const raw = params.get("sync") || (location.hash && location.hash.startsWith("#sync=") ? location.hash.slice(6) : "");
+    if (raw) {
       const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
       if (data.fid) {
         localStorage.setItem("fflogs_client_id", data.fid);
