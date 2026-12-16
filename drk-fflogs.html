@@ -814,7 +814,7 @@ function connectYoutubeAccount() {
 
   const tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: clientId,
-    scope: "https://www.googleapis.com/auth/youtube.upload",
+    scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
     callback: (resp) => {
       if (resp.error) {
         document.getElementById("yt-auth-status").textContent = "❌ 連携失敗: " + resp.error;
