@@ -337,6 +337,17 @@ tr:hover td{background:rgba(168,85,247,0.06)}
         </div>
         <div id="yt-upload-result" style="display:none;margin-top:8px;font-size:.82rem"></div>
       </div>
+
+      <!-- XIVAnalysis 英語アドバイス 自然日本語翻訳 -->
+      <div style="margin-top:14px;background:var(--bg-base);border:1px solid var(--line);border-radius:8px;padding:12px 14px">
+        <div style="font-weight:700;font-size:.86rem;color:#34d399;margin-bottom:6px">🔤 XIVAnalysis 英語アドバイス ➔ 自然なFF14日本語に翻訳</div>
+        <p style="font-size:.76rem;color:var(--text-mute);margin-bottom:8px">
+          本家 XIVAnalysis に出てきた英語の指摘文をそのまま貼り付けると、FF14の自然な日本語で意味と直し方を解説します。
+        </p>
+        <textarea id="xiva-en-input" rows="3" style="width:100%;background:var(--bg-surface);border:1px solid var(--line);color:var(--text-main);padding:8px 10px;border-radius:6px;font-size:.82rem;margin-bottom:8px" placeholder="例: Living Shadow lost potency due to either not executing its full rotation..."></textarea>
+        <button type="button" class="btn-secondary" onclick="translateXivaEnglish()">🇯🇵 自然な日本語に翻訳・解説する</button>
+        <div id="xiva-ja-out" style="display:none;margin-top:8px;padding:10px;background:var(--bg-surface);border-radius:6px;font-size:.82rem;line-height:1.6;white-space:pre-wrap"></div>
+      </div>
     </div>
   </div>
 </div>
