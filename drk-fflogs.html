@@ -125,10 +125,13 @@ tr:hover td{background:rgba(168,85,247,0.06)}
   <!-- スマホ用QRコードパネル -->
   <div id="qr-panel" class="panel" style="display:none;text-align:center;border-color:rgba(59,130,246,0.5)">
     <div style="font-weight:700;color:#93c5fd;margin-bottom:8px">📱 スマホのカメラで読み取って専用アプリを開く</div>
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fmonikuballing.github.io%2FFF14.DRK.DPS%2Fdrk-fflogs.html" alt="スマホ用QRコード" style="width:180px;height:180px;border-radius:8px;background:#fff;padding:8px;margin:0 auto">
-    <div style="font-size:.78rem;color:var(--text-mute);margin-top:8px">
+    <img id="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=https%3A%2F%2Fmonikuballing.github.io%2FFF14.DRK.DPS%2Fdrk-fflogs.html" alt="スマホ用QRコード" style="width:180px;height:180px;border-radius:8px;background:#fff;padding:8px;margin:0 auto">
+    <div style="margin-top:10px">
+      <button type="button" class="btn-primary" onclick="generateSyncQr()">📲 PCのAPIキー込みの引き継ぎQRにする</button>
+    </div>
+    <div id="qr-desc" style="font-size:.78rem;color:var(--text-mute);margin-top:8px">
       URL: <code>https://monikuballing.github.io/FF14.DRK.DPS/drk-fflogs.html</code><br>
-      ※スマホで開いたら「ホーム画面に追加」するとアプリのように使えます！
+      ※上のボタンを押すと、PCに入力済みのAPIキーも一緒にスマホへ自動入力できます！
     </div>
   </div>
 
@@ -357,6 +360,41 @@ function toggleQrModal() {
   const el = document.getElementById("qr-panel");
   el.style.display = el.style.display === "none" ? "block" : "none";
 }
+
+function generateSyncQr() {
+  const payload = {
+    fid: document.getElementById("fflogs-client-id").value.trim(),
+    fsec: document.getElementById("fflogs-client-secret").value.trim(),
+    gem: document.getElementById("gemini-api-key").value.trim()
+  };
+  const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const syncUrl = `https://monikuballing.github.io/FF14.DRK.DPS/drk-fflogs.html#sync=${encoded}`;
+  document.getElementById("qr-img").src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(syncUrl)}`;
+  document.getElementById("qr-desc").innerHTML = `<span style="color:#34d399;font-weight:700">✅ APIキー入りの引き継ぎQRコードを作成しました！</span><br>スマホのカメラで読み取るだけで、すべてのキーが自動入力・保存されます。`;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  try {
+    if (location.hash && location.hash.startsWith("#sync=")) {
+      const raw = location.hash.slice(6);
+      const data = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      if (data.fid) {
+        localStorage.setItem("fflogs_client_id", data.fid);
+        document.getElementById("fflogs-client-id").value = data.fid;
+      }
+      if (data.fsec) {
+        localStorage.setItem("fflogs_client_secret", data.fsec);
+        document.getElementById("fflogs-client-secret").value = data.fsec;
+      }
+      if (data.gem) {
+        localStorage.setItem("ff14_gemini_api_key", data.gem);
+        document.getElementById("gemini-api-key").value = data.gem;
+      }
+      history.replaceState(null, "", location.pathname + location.search);
+      alert("✅ PCからAPIキーをすべて引き継ぎ・保存しました！");
+    }
+  } catch (e) {}
+});
 
 function saveCredentials() {
   const id = document.getElementById("fflogs-client-id").value.trim();
