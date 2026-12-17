@@ -965,6 +965,66 @@ let recordedChunks = [];
 let recordedBlob = null;
 let recInterval = null;
 let recSeconds = 0;
+let pipVideo = null;
+let pipCanvas = null;
+
+function startRecPipOverlay() {
+  try {
+    if (!pipCanvas) {
+      pipCanvas = document.createElement("canvas");
+      pipCanvas.width = 240;
+      pipCanvas.height = 70;
+    }
+    if (!pipVideo) {
+      pipVideo = document.createElement("video");
+      pipVideo.muted = true;
+      pipVideo.playsInline = true;
+      pipVideo.style.display = "none";
+      document.body.appendChild(pipVideo);
+    }
+    const ctx = pipCanvas.getContext("2d");
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, 0, 240, 70);
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(32, 35, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("REC 00:00", 52, 44);
+
+    pipVideo.srcObject = pipCanvas.captureStream(5);
+    pipVideo.play().then(() => {
+      if (pipVideo.requestPictureInPicture) pipVideo.requestPictureInPicture().catch(() => {});
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+function updateRecPipTimer(timeStr) {
+  if (!pipCanvas) return;
+  const ctx = pipCanvas.getContext("2d");
+  ctx.fillStyle = "#111827";
+  ctx.fillRect(0, 0, 240, 70);
+  if (recSeconds % 2 === 0) {
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(32, 35, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 26px sans-serif";
+  ctx.fillText(`REC ${timeStr}`, 52, 44);
+}
+
+function stopRecPipOverlay() {
+  try {
+    if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+    if (pipVideo && pipVideo.srcObject) {
+      pipVideo.srcObject.getTracks().forEach(t => t.stop());
+      pipVideo.srcObject = null;
+    }
+  } catch (e) {}
+}
 
 window.addEventListener("DOMContentLoaded", () => {
   const savedGem = localStorage.getItem("ff14_gemini_api_key") || "";
@@ -987,6 +1047,7 @@ async function startScreenRecord() {
 
     mediaRecorder.onstop = () => {
       clearInterval(recInterval);
+      stopRecPipOverlay();
       stream.getTracks().forEach(t => t.stop());
 
       recordedBlob = new Blob(recordedChunks, { type: "video/webm" });
@@ -1013,11 +1074,14 @@ async function startScreenRecord() {
     mediaRecorder.start(1000);
     recSeconds = 0;
     document.getElementById("rec-timer").textContent = "00:00";
+    startRecPipOverlay();
     recInterval = setInterval(() => {
       recSeconds++;
       const m = String(Math.floor(recSeconds / 60)).padStart(2, "0");
       const s = String(recSeconds % 60).padStart(2, "0");
-      document.getElementById("rec-timer").textContent = `${m}:${s}`;
+      const tStr = `${m}:${s}`;
+      document.getElementById("rec-timer").textContent = tStr;
+      updateRecPipTimer(tStr);
     }, 1000);
 
     document.getElementById("btn-rec-start").style.display = "none";
