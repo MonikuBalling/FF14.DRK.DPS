@@ -467,7 +467,8 @@ function generateSyncQr() {
   const payload = {
     fid: document.getElementById("fflogs-client-id").value.trim(),
     fsec: document.getElementById("fflogs-client-secret").value.trim(),
-    gem: document.getElementById("gemini-api-key").value.trim()
+    gem: document.getElementById("gemini-api-key").value.trim(),
+    ytc: document.getElementById("yt-oauth-client-id")?.value?.trim() || ""
   };
   const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   const syncUrl = `https://monikuballing.github.io/FF14.DRK.DPS/drk-fflogs.html?sync=${encodeURIComponent(encoded)}`;
@@ -493,8 +494,13 @@ window.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem("ff14_gemini_api_key", data.gem);
         document.getElementById("gemini-api-key").value = data.gem;
       }
+      if (data.ytc) {
+        localStorage.setItem("ff14_yt_oauth_client_id", data.ytc);
+        const ytEl = document.getElementById("yt-oauth-client-id");
+        if (ytEl) ytEl.value = data.ytc;
+      }
       history.replaceState(null, "", location.pathname + location.search);
-      alert("✅ PCからAPIキーをすべて引き継ぎ・保存しました！");
+      alert("✅ PCからAPIキーとGoogle連携設定を引き継ぎました！\n「🔗 YouTubeアカウントを紐づける」を押して同じGoogle IDでログインするとクラウド同期も完了します。");
     }
   } catch (e) {}
 });
