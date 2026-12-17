@@ -432,6 +432,15 @@ tr:hover td{background:rgba(168,85,247,0.06)}
     </div>
     <div id="role-rank-reason" style="display:none;margin-top:12px;background:var(--bg-base);border:1px solid rgba(168,85,247,0.35);border-radius:8px;padding:12px 14px;font-size:.82rem;line-height:1.65;white-space:pre-wrap"></div>
   </div>
+
+  <!-- 過去の動画＆AI解析ログ履歴 -->
+  <div class="panel">
+    <div class="panel-title">📚 5. 過去の動画 ＆ AI解析ログ履歴（遡って確認）</div>
+    <p style="font-size:.82rem;color:var(--text-mute);margin-bottom:10px">
+      AIで解析した動画URLと評価レポートが自動で保存されます。クリックすると当時の動画と解析結果をいつでも呼び戻せます。
+    </p>
+    <div id="analysis-history-list" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
 </div>
 
 <script>
@@ -974,6 +983,7 @@ async function analyzeYoutubeWithGemini() {
       { text: buildDrkAnalysisPrompt() }
     ]);
     renderStructuredAnalysis(text, out);
+    saveAnalysisHistory(ytUrl, text);
   } catch (err) {
     out.textContent = `❌ 解析エラー: ${err.message}\n※限定公開・非公開動画は外部APIから読み込めない場合があります。公開設定またはテスト用公開動画でお試しください。`;
   }
@@ -1178,6 +1188,7 @@ async function analyzeRecordedVideo() {
       { text: buildDrkAnalysisPrompt() }
     ]);
     renderStructuredAnalysis(text, out);
+    saveAnalysisHistory(document.getElementById("yt-url-input").value.trim() || "画面録画(ローカル)", text);
   } catch (err) {
     out.textContent = `❌ 解析エラー: ${err.message}\n※長時間の録画でファイルサイズが大きすぎる場合（20MB超）は、1〜3分程度の区切りで録画するとスムーズに解析できます。`;
   }
@@ -1403,7 +1414,64 @@ async function fetchRoleLiveDps() {
 
 window.addEventListener("DOMContentLoaded", () => {
   renderRoleTier("tank");
+  renderAnalysisHistory();
 });
+
+const HISTORY_KEY = "ff14_drk_analysis_history";
+
+function saveAnalysisHistory(videoRef, rawText) {
+  try {
+    const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    const job = document.getElementById("sel-fflogs-job")?.selectedOptions?.[0]?.text || "暗黒騎士";
+    const content = (document.getElementById("gimmick-content-name")?.value || "").trim() || "コンテンツ未指定";
+    const entry = {
+      id: Date.now(),
+      date: new Date().toLocaleString("ja-JP"),
+      job,
+      content,
+      videoRef,
+      rawText
+    };
+    list.unshift(entry);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
+    renderAnalysisHistory();
+  } catch (e) {}
+}
+
+function renderAnalysisHistory() {
+  const box = document.getElementById("analysis-history-list");
+  if (!box) return;
+  const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  if (list.length === 0) {
+    box.innerHTML = `<div style="color:var(--text-mute);font-size:.8rem">まだ解析履歴がありません。動画を解析するとここに自動保存されます。</div>`;
+    return;
+  }
+  box.innerHTML = list.map((it, idx) => `
+    <div style="background:var(--bg-base);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-weight:700;color:#fff;font-size:.84rem">${it.content} / ${it.job}</div>
+        <div style="font-size:.74rem;color:var(--text-mute)">🕒 ${it.date} | 🎥 ${it.videoRef}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:.76rem" onclick="loadHistoryItem(${idx})">📖 この記録を開く</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function loadHistoryItem(idx) {
+  const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  const it = list[idx];
+  if (!it) return;
+  if (it.videoRef && it.videoRef.startsWith("http")) {
+    document.getElementById("yt-url-input").value = it.videoRef;
+    loadYoutubeVideo();
+  }
+  const out = document.getElementById("ai-analysis-result");
+  out.style.display = "block";
+  renderStructuredAnalysis(it.rawText, out);
+  out.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 </script>
 </body>
 </html>
