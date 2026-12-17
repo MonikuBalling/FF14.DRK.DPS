@@ -339,6 +339,7 @@ tr:hover td{background:rgba(168,85,247,0.06)}
             <option value="game8" selected>📘 Game8 基準（日本野良主流・基本散開）</option>
             <option value="idyll">📗 イディルシャイア / ぬけまる基準</option>
             <option value="dps_only">⚔️ スキル回し・DPS特化（暗黒騎士バースト重視）</option>
+            <option value="dummy">🪵 木人練習（初手スキルを00:00としてコンボ・タイムライン化）</option>
           </select>
         </div>
         <div class="field">
@@ -347,8 +348,8 @@ tr:hover td{background:rgba(168,85,247,0.06)}
         </div>
       </div>
       <div class="btn-row" style="margin-bottom:12px">
-        <button type="button" id="btn-rec-start" class="btn-primary" style="background:linear-gradient(135deg,#dc2626,#b91c1c)" onclick="startScreenRecord()">🔴 FF14 画面録画を開始</button>
-        <button type="button" id="btn-rec-stop" class="btn-secondary" style="display:none;border-color:#ef4444;color:#f87171" onclick="stopScreenRecord()">⏹️ 録画停止 (<span id="rec-timer">00:00</span>)</button>
+        <button type="button" id="btn-rec-start" class="btn-primary" style="background:linear-gradient(135deg,#dc2626,#b91c1c)" onclick="startScreenRecord()">🔴 FF14 画面録画を開始 (F9)</button>
+        <button type="button" id="btn-rec-stop" class="btn-secondary" style="display:none;border-color:#ef4444;color:#f87171" onclick="stopScreenRecord()">⏹️ 録画停止 (F9) (<span id="rec-timer">00:00</span>)</button>
         <a id="btn-rec-download" class="btn-secondary" style="display:none" download="ff14_drk_play.webm">💾 録画をPCに保存</a>
         <button type="button" id="btn-rec-analyze" class="btn-primary" style="display:none" onclick="analyzeRecordedVideo()">🤖 この録画をAIで解析する</button>
         <button type="button" id="btn-yt-upload" class="btn-primary" style="display:none;background:linear-gradient(135deg,#ef4444,#dc2626)" onclick="uploadToYoutubeUnlisted()">📺 YouTubeへ限定公開でアップ</button>
@@ -672,6 +673,8 @@ function buildDrkAnalysisPrompt() {
     ? "Game8（日本野良主流・基本散開/処理法）"
     : rule === "idyll"
     ? "イディルシャイア居住区 / ぬけまる基準"
+    : rule === "dummy"
+    ? "木人練習（最初にスキルを発動した瞬間を00:00として計算し、スキルコンボとアビリティのタイムライン化・GCDロス検証を最重視）"
     : "スキル回し・DPS最大化特化";
   const targetLine = contentName ? `対象コンテンツ: ${contentName}\n` : "";
 
@@ -979,6 +982,17 @@ async function startScreenRecord() {
     alert("画面録画がキャンセルされたか、ブラウザが対応していません。");
   }
 }
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F9") {
+    e.preventDefault();
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      stopScreenRecord();
+    } else {
+      startScreenRecord();
+    }
+  }
+});
 
 function stopScreenRecord() {
   if (mediaRecorder && mediaRecorder.state === "recording") {
