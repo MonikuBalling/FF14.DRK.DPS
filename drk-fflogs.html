@@ -1220,14 +1220,15 @@ function connectYoutubeAccount() {
 
   const tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: clientId,
-    scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
+    scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/drive.appdata",
     callback: (resp) => {
       if (resp.error) {
         document.getElementById("yt-auth-status").textContent = "❌ 連携失敗: " + resp.error;
         return;
       }
       ytAccessToken = resp.access_token;
-      document.getElementById("yt-auth-status").innerHTML = `<span style="color:#34d399;font-weight:700">✅ YouTubeアカウント連携済み（限定公開アップロード可能）</span>`;
+      document.getElementById("yt-auth-status").innerHTML = `<span style="color:#34d399;font-weight:700">✅ Google連携済み（YouTube限定公開＆クラウド同期ON）</span>`;
+      loadFromGoogleDrive();
     }
   });
   tokenClient.requestAccessToken();
@@ -1435,6 +1436,73 @@ function saveAnalysisHistory(videoRef, rawText) {
     list.unshift(entry);
     localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
     renderAnalysisHistory();
+    saveToGoogleDrive();
+  } catch (e) {}
+}
+
+async function loadFromGoogleDrive() {
+  if (!ytAccessToken) return;
+  try {
+    const q = encodeURIComponent("name='ff14_drk_hub_data.json' and trashed=false");
+    const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name)`, {
+      headers: { "Authorization": `Bearer ${ytAccessToken}` }
+    });
+    const listData = await listRes.json();
+    const fileId = listData.files?.[0]?.id;
+    if (!fileId) {
+      saveToGoogleDrive();
+      return;
+    }
+    const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+      headers: { "Authorization": `Bearer ${ytAccessToken}` }
+    });
+    if (!fileRes.ok) return;
+    const cloud = await fileRes.json();
+    if (cloud.fid) { localStorage.setItem("fflogs_client_id", cloud.fid); document.getElementById("fflogs-client-id").value = cloud.fid; }
+    if (cloud.fsec) { localStorage.setItem("fflogs_client_secret", cloud.fsec); document.getElementById("fflogs-client-secret").value = cloud.fsec; }
+    if (cloud.gem) { localStorage.setItem("ff14_gemini_api_key", cloud.gem); document.getElementById("gemini-api-key").value = cloud.gem; }
+    if (cloud.hotkey) { updateRecHotkey(cloud.hotkey); const sel = document.getElementById("sel-rec-hotkey"); if (sel) sel.value = cloud.hotkey; }
+    if (Array.isArray(cloud.history)) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(cloud.history.slice(0, 30)));
+      renderAnalysisHistory();
+    }
+    document.getElementById("yt-auth-status").innerHTML = `<span style="color:#34d399;font-weight:700">✅ Google連携＆クラウド同期完了！</span>`;
+  } catch (e) {}
+}
+
+async function saveToGoogleDrive() {
+  if (!ytAccessToken) return;
+  try {
+    const payload = {
+      fid: document.getElementById("fflogs-client-id")?.value?.trim() || "",
+      fsec: document.getElementById("fflogs-client-secret")?.value?.trim() || "",
+      gem: document.getElementById("gemini-api-key")?.value?.trim() || "",
+      hotkey: recHotkey,
+      history: JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]")
+    };
+    const q = encodeURIComponent("name='ff14_drk_hub_data.json' and trashed=false");
+    const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`, {
+      headers: { "Authorization": `Bearer ${ytAccessToken}` }
+    });
+    const listData = await listRes.json();
+    const fileId = listData.files?.[0]?.id;
+
+    if (fileId) {
+      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+        method: "PATCH",
+        headers: { "Authorization": `Bearer ${ytAccessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } else {
+      const form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify({ name: "ff14_drk_hub_data.json", parents: ["appDataFolder"] })], { type: "application/json" }));
+      form.append("file", new Blob([JSON.stringify(payload)], { type: "application/json" }));
+      await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${ytAccessToken}` },
+        body: form
+      });
+    }
   } catch (e) {}
 }
 
