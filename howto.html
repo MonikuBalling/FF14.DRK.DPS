@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📖 使い方・初期設定ガイド | FF14 全ジョブ対応データ＆AI解析ハブ</title>
+<style>
+:root{
+  --bg-base:#121418; --bg-surface:#181b22; --bg-elevated:#222631; --line:#2b3242;
+  --text-main:#f1f5f9; --text-mute:#94a3b8; --accent:#a855f7; --gold:#fbbf24; --success:#10b981; --blue:#3b82f6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg-base); color:var(--text-main);
+  font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic",sans-serif;
+  line-height:1.65; padding:20px;
+}
+.wrap{max-width:960px; margin:0 auto}
+.header{
+  background:linear-gradient(135deg, rgba(88,28,135,0.35), rgba(24,27,34,0.95));
+  border:1px solid rgba(168,85,247,0.45); border-radius:12px; padding:20px 24px;
+  margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;
+}
+.header h1{font-size:1.3rem; color:#fff}
+.btn-back{
+  background:var(--accent); color:#fff; text-decoration:none; padding:8px 16px;
+  border-radius:8px; font-size:.85rem; font-weight:700;
+}
+.card{
+  background:var(--bg-surface); border:1px solid var(--line); border-radius:10px;
+  padding:18px 20px; margin-bottom:16px;
+}
+.card h2{font-size:1.05rem; color:#e9d5ff; margin-bottom:10px; display:flex; align-items:center; gap:8px}
+.step-num{
+  background:var(--accent); color:#fff; font-size:.75rem; font-weight:700;
+  padding:2px 8px; border-radius:4px;
+}
+ol, ul{margin-left:20px; color:var(--text-main); font-size:.88rem}
+li{margin-bottom:6px}
+a{color:#60a5fa}
+.tip{
+  margin-top:10px; padding:10px 14px; border-radius:8px; font-size:.82rem;
+  background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7;
+}
+@media (max-width:768px){ body{padding:12px} .card{padding:14px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>📖 使い方 ＆ 初期設定ガイド</h1>
+      <p style="font-size:.84rem;color:var(--text-mute);margin-top:4px">
+        FF14 全21ジョブ対応：ランキング取得・ワンボタン画面録画・AIギミック＆スキル回し解析の始め方
+      </p>
+    </div>
+    <a href="drk-fflogs.html" class="btn-back">🌑 解析ハブへ戻る</a>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">STEP 1</span> Gemini API キーを取得する（AI動画解析・翻訳用 / 無料）</h2>
+    <ol>
+      <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio（APIキー作成ページ）</a> を開きます。</li>
+      <li>Googleアカウントでログインし、<strong>「APIキーを作成」</strong> を押します。</li>
+      <li>発行されたキーをコピーし、解析ハブの <strong>「Gemini API キー」</strong> 欄に貼り付けます。</li>
+    </ol>
+    <div class="tip">💡 一度入力して解析を実行すると、お使いのブラウザに自動保存されます。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">STEP 2</span> FF Logs API キーを取得する（ランキング取得用 / 無料）</h2>
+    <ol>
+      <li><a href="https://www.fflogs.com/api/clients/" target="_blank" rel="noopener">FF Logs API Clients</a> にログインします。</li>
+      <li><strong>「Create Client」</strong> を押し、Name に <code>MyFF14Hub</code>、Redirect URL に <code>http://localhost</code> を入力します（※「パブリッククライアント」のチェックは<strong>外したまま</strong>作成してください）。</li>
+      <li>発行された <strong>Client ID</strong> と <strong>Client Secret</strong> を解析ハブに貼り付け、「💾 キーをブラウザに保存」を押します。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">STEP 3</span> 録画・AI解析・木人練習の使い方</h2>
+    <ul>
+      <li><strong>YouTube動画を検索・解析する</strong>：「難易度・場所・ジョブ名・MT/ST」を入れて検索、またはYouTubeのURLを貼って <strong>「🤖 AIでスキル回しを解析する」</strong> を押します。</li>
+      <li><strong>ワンボタン画面録画</strong>：<strong>「🔴 FF14 画面録画を開始」</strong>（または設定したショートカットキー <code>F9</code> / <code>Tab</code> 等）で録画開始・停止ができます。</li>
+      <li><strong>木人練習モード</strong>：解析基準で <strong>「🪵 木人練習（初手スキルを00:00としてコンボ・タイムライン化）」</strong> を選ぶと、最初の攻撃を0秒としてスキル回しを評価します。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2><span class="step-num">STEP 4</span> スマホへの一発引き継ぎ ＆ アプリ化</h2>
+    <ol>
+      <li>PCでキーを入力した状態で、上部の <strong>「📱 スマホ用QRコード」</strong> ＞ <strong>「📲 PCのAPIキー込みの引き継ぎQRにする」</strong> を押します。</li>
+      <li>スマホのカメラで読み取ると、すべてのキーがスマホに自動入力・保存されます。</li>
+      <li>スマホのメニューから <strong>「ホーム画面に追加（アプリをインストール）」</strong> を押すと、専用アプリとして起動できます。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>🛡️ セキュリティについて</h2>
+    <ul>
+      <li>入力したAPIキーや解析履歴は <strong>「使っている本人のブラウザの中（または本人のGoogleドライブ）」</strong> にだけ保存されます。</li>
+      <li>このURLを他の人に共有しても、あなたのキーやデータが他人に見えたり混ざったりすることは一切ありません。</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
