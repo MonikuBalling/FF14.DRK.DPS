@@ -346,6 +346,17 @@ tr:hover td{background:rgba(168,85,247,0.06)}
           <label>対象コンテンツ名（任意：入力すると精度UP）</label>
           <input type="text" id="gimmick-content-name" placeholder="例: 至天の座アルカディア零式 ヘビー級2層">
         </div>
+        <div class="field">
+          <label>録画開始/停止ショートカットキー</label>
+          <select id="sel-rec-hotkey" onchange="updateRecHotkey(this.value)">
+            <option value="F9" selected>F9 キー</option>
+            <option value="Tab">Tab キー</option>
+            <option value="F8">F8 キー</option>
+            <option value="F10">F10 キー</option>
+            <option value="F12">F12 キー</option>
+            <option value="Insert">Insert キー</option>
+          </select>
+        </div>
       </div>
       <div class="btn-row" style="margin-bottom:12px">
         <button type="button" id="btn-rec-start" class="btn-primary" style="background:linear-gradient(135deg,#dc2626,#b91c1c)" onclick="startScreenRecord()">🔴 FF14 画面録画を開始 (F9)</button>
@@ -983,8 +994,26 @@ async function startScreenRecord() {
   }
 }
 
+let recHotkey = localStorage.getItem("ff14_rec_hotkey") || "F9";
+
+window.addEventListener("DOMContentLoaded", () => {
+  const sel = document.getElementById("sel-rec-hotkey");
+  if (sel) sel.value = recHotkey;
+  updateRecHotkey(recHotkey);
+});
+
+function updateRecHotkey(key) {
+  recHotkey = key || "F9";
+  localStorage.setItem("ff14_rec_hotkey", recHotkey);
+  const startBtn = document.getElementById("btn-rec-start");
+  if (startBtn) startBtn.textContent = `🔴 FF14 画面録画を開始 (${recHotkey})`;
+}
+
 window.addEventListener("keydown", (e) => {
-  if (e.key === "F9") {
+  if (e.key === recHotkey) {
+    if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName) && recHotkey === "Tab") {
+      return;
+    }
     e.preventDefault();
     if (mediaRecorder && mediaRecorder.state === "recording") {
       stopScreenRecord();
