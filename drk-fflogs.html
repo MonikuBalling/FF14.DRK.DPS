@@ -592,6 +592,7 @@ function renderRankings(rankings, encName) {
     const fightId = r.report?.fightID || "";
     const fflogsUrl = reportCode ? `https://ja.fflogs.com/reports/${reportCode}#fight=${fightId}&type=casts` : "#";
     const xivaUrl = reportCode ? `https://xivanalysis.com/fflogs/${reportCode}/${fightId}` : "#";
+    const xivaJaUrl = reportCode ? `https://translate.google.com/translate?sl=en&tl=ja&u=${encodeURIComponent(xivaUrl)}` : "#";
     const serverName = r.server ? `${r.server.name} (${r.server.region})` : "-";
     const dps = r.amount ? Number(r.amount).toLocaleString("ja-JP", { maximumFractionDigits: 1 }) : "-";
 
@@ -605,7 +606,8 @@ function renderRankings(rankings, encName) {
         <td>
           ${reportCode ? `
             <a href="${fflogsUrl}" target="_blank" rel="noopener" class="mini-link mini-fflogs">📜 スキル回し(Casts) ↗</a>
-            <a href="${xivaUrl}" target="_blank" rel="noopener" class="mini-link mini-xiva">🔍 XIVAnalysis解析 ↗</a>
+            <a href="${xivaUrl}" target="_blank" rel="noopener" class="mini-link mini-xiva">🔍 XIVAnalysis ↗</a>
+            <a href="${xivaJaUrl}" target="_blank" rel="noopener" class="mini-link mini-xiva" style="border-color:#fbbf24;color:#fbbf24">🇯🇵 XIVAnalysis(和訳) ↗</a>
           ` : "-"}
         </td>
       </tr>
