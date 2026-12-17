@@ -440,6 +440,10 @@ tr:hover td{background:rgba(168,85,247,0.06)}
     <p style="font-size:.82rem;color:var(--text-mute);margin-bottom:10px">
       AIで解析した動画URLと評価レポートが自動で保存されます。クリックすると当時の動画と解析結果をいつでも呼び戻せます。
     </p>
+    <div class="btn-row" style="margin-bottom:10px">
+      <button type="button" class="btn-secondary" onclick="fetchMyYoutubeUploads()">📺 自分のYouTube動画＆評価コメント一覧を取得</button>
+    </div>
+    <div id="yt-my-videos-list" style="display:none;flex-direction:column;gap:8px;margin-bottom:12px"></div>
     <div id="analysis-history-list" style="display:flex;flex-direction:column;gap:8px"></div>
   </div>
 </div>
@@ -1550,6 +1554,55 @@ function loadHistoryItem(idx) {
   out.style.display = "block";
   renderStructuredAnalysis(it.rawText, out);
   out.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function fetchMyYoutubeUploads() {
+  if (!ytAccessToken) {
+    alert("先に「🔗 YouTubeアカウントを紐づける（Googleログイン）」を完了してください。");
+    return;
+  }
+  const box = document.getElementById("yt-my-videos-list");
+  box.style.display = "flex";
+  box.innerHTML = `<div style="color:var(--text-mute);font-size:.8rem">📺 自分のYouTube動画一覧を取得中...</div>`;
+
+  try {
+    const chRes = await fetch("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&mine=true", {
+      headers: { "Authorization": `Bearer ${ytAccessToken}` }
+    });
+    const chData = await chRes.json();
+    const uploadsId = chData.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if (!uploadsId) throw new Error("アップロード再生リストが見つかりませんでした。");
+
+    const plRes = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=15&playlistId=${uploadsId}`, {
+      headers: { "Authorization": `Bearer ${ytAccessToken}` }
+    });
+    const plData = await plRes.json();
+    const items = plData.items || [];
+    if (items.length === 0) {
+      box.innerHTML = `<div style="color:var(--text-mute);font-size:.8rem">アップロードされた動画がまだありません。</div>`;
+      return;
+    }
+
+    box.innerHTML = items.map(it => {
+      const sn = it.snippet || {};
+      const vid = sn.resourceId?.videoId || "";
+      const title = sn.title || "無題の動画";
+      const desc = (sn.description || "").slice(0, 120).replace(/\n/g, " ");
+      const date = sn.publishedAt ? new Date(sn.publishedAt).toLocaleString("ja-JP") : "";
+      return `
+        <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div style="flex:1;min-width:220px">
+            <div style="font-weight:700;color:#fff;font-size:.84rem">📺 ${title}</div>
+            <div style="font-size:.72rem;color:var(--text-mute)">🕒 ${date}</div>
+            <div style="font-size:.74rem;color:#fca5a5;margin-top:2px">${desc}${sn.description?.length > 120 ? "..." : ""}</div>
+          </div>
+          <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:.76rem" onclick="selectSearchedVideo('${vid}')">▶️ 読み込む</button>
+        </div>
+      `;
+    }).join("");
+  } catch (err) {
+    box.innerHTML = `<div style="color:#f87171;font-size:.8rem">❌ 取得エラー: ${err.message}</div>`;
+  }
 }
 </script>
 </body>
