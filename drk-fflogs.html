@@ -1257,8 +1257,12 @@ async function uploadToYoutubeUnlisted() {
   resBox.innerHTML = `<span style="color:#fbbf24">⏳ YouTubeへ限定公開（URLを知っている人のみ）でアップロード中...</span>`;
 
   try {
+    const aiOutEl = document.getElementById("ai-analysis-result");
+    const aiText = (aiOutEl && aiOutEl.style.display !== "none" && aiOutEl.innerText)
+      ? aiOutEl.innerText.slice(0, 4500)
+      : "FF14 プレイ録画（自動アップロード）";
     const metadata = {
-      snippet: { title, description: "FF14 暗黒騎士 プレイ録画（自動アップロード）", categoryId: "20" },
+      snippet: { title, description: aiText, categoryId: "20" },
       status: { privacyStatus: "unlisted" }
     };
 
