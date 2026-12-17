@@ -399,6 +399,37 @@ tr:hover td{background:rgba(168,85,247,0.06)}
       </div>
     </div>
   </div>
+
+  <!-- ロール別 火力・耐久・採用率 Tier表 ＆ FF Logs実測比較 -->
+  <div class="panel">
+    <div class="panel-title">🏆 4. ロール別 火力・耐久・採用率 Tier表 ＆ FF Logs実測比較</div>
+    <p style="font-size:.82rem;color:var(--text-mute);margin-bottom:12px">
+      全ロールの最新環境における火力・耐久/軽減・採用率の評価とコメントです。FF Logs APIキー設定済みなら、選択中のボスの実測トップDPSも取得できます。
+    </p>
+    <div class="btn-row" style="margin-bottom:12px">
+      <button type="button" class="btn-secondary" onclick="renderRoleTier('tank')">🛡️ タンク</button>
+      <button type="button" class="btn-secondary" onclick="renderRoleTier('healer')">💚 ヒーラー</button>
+      <button type="button" class="btn-secondary" onclick="renderRoleTier('melee')">⚔️ 近接DPS</button>
+      <button type="button" class="btn-secondary" onclick="renderRoleTier('ranged')">🏹 遠隔物理</button>
+      <button type="button" class="btn-secondary" onclick="renderRoleTier('caster')">🔮 遠隔魔法</button>
+      <button type="button" class="btn-primary" onclick="fetchRoleLiveDps()">📊 FF Logsから実測トップDPSを取得</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>ジョブ</th>
+            <th>火力</th>
+            <th>耐久/安定</th>
+            <th>採用率</th>
+            <th>FF Logs実測(1位)</th>
+            <th>環境コメント</th>
+          </tr>
+        </thead>
+        <tbody id="role-tier-body"></tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1165,6 +1196,101 @@ async function translateXivaEnglish() {
     out.textContent = `❌ 翻訳エラー: ${err.message}`;
   }
 }
+
+// ==========================================
+// 🏆 ロール別 Tier表 ＆ FF Logs実測比較
+// ==========================================
+const ROLE_TIER_DATA = {
+  tank: [
+    { spec: "DarkKnight", name: "暗黒騎士 (DRK)", dps: "S", def: "A", pick: "高い", comment: "2分バースト火力とTBNの単体バリアが強力。零式・絶の定番。" },
+    { spec: "Paladin", name: "ナイト (PLD)", dps: "A+", def: "S", pick: "非常に高い", comment: "遠隔コンボ・豊富な全体軽減・無敵の使いやすさでST採用率トップ。" },
+    { spec: "Gunbreaker", name: "ガンブレイカー (GNB)", dps: "S", def: "A", pick: "中〜高", comment: "高い継続火力とバーストが魅力。忙しいが火力貢献度が高い。" },
+    { spec: "Warrior", name: "戦士 (WAR)", dps: "A", def: "S+", pick: "高い", comment: "圧倒的な自己回復と短い無敵リキャストで攻略・野良の安定感抜群。" }
+  ],
+  healer: [
+    { spec: "Astrologian", name: "占星術師 (AST)", dps: "S", def: "A", pick: "非常に高い", comment: "カードによる強力なシナジーと豊富なヒールでレイド採用率トップクラス。" },
+    { spec: "Scholar", name: "学者 (SCH)", dps: "S", def: "S", pick: "非常に高い", comment: "連環計のシナジーと疾風怒濤・厚いバリアで高難易度必須級。" },
+    { spec: "Sage", name: "賢者 (SGE)", dps: "A+", def: "S", pick: "高い", comment: "移動しながらの軽減と安定したバリアで野良・攻略ともに快適。" },
+    { spec: "WhiteMage", name: "白魔道士 (WHM)", dps: "A", def: "A+", pick: "中〜高", comment: "純粋な戻しヒール力と扱いやすさが魅力。初心者〜安定攻略に最適。" }
+  ],
+  melee: [
+    { spec: "Viper", name: "ヴァイパー (VPR)", dps: "S", def: "A", pick: "非常に高い", comment: "シンプルな操作で圧倒的な個人DPSを出せる黄金世代の主力メレー。" },
+    { spec: "Samurai", name: "侍 (SAM)", dps: "S", def: "A", pick: "高い", comment: "2分バーストの瞬間火力が凄まじく、ピュアDPSとしてトップクラス。" },
+    { spec: "Ninja", name: "忍者 (NIN)", dps: "A+", def: "A+", pick: "中〜高", comment: "だまし討ち/ぶんどるのシナジーと縮地によるギミック対応力が強み。" },
+    { spec: "Reaper", name: "リーパー (RPR)", dps: "A+", def: "A+", pick: "中", comment: "アルケインクレストの軽減と扱いやすいバーストで安定。" },
+    { spec: "Dragoon", name: "竜騎士 (DRG)", dps: "A+", def: "A", pick: "中", comment: "バトルリタニーによるクリティカルシナジーでPT火力を底上げ。" },
+    { spec: "Monk", name: "モンク (MNK)", dps: "A+", def: "S", pick: "中", comment: "マントラによる回復量アップと金剛の極意の耐久力が優秀。" }
+  ],
+  ranged: [
+    { spec: "Dancer", name: "踊り子 (DNC)", dps: "S", def: "A+", pick: "非常に高い", comment: "クロポジとテクニカルステップの強力なシナジーで遠隔枠の定番。" },
+    { spec: "Bard", name: "吟遊詩人 (BRD)", dps: "S", def: "A", pick: "高い", comment: "常時シナジーとミンネ等のサポートでPT全体の火力を大きく伸ばす。" },
+    { spec: "Machinist", name: "機工士 (MCH)", dps: "A", def: "S", pick: "中", comment: "ウェポンブレイクによる追加軽減と安定した個人火力が強み。" }
+  ],
+  caster: [
+    { spec: "Pictomancer", name: "ピクトマンサー (PCT)", dps: "S+", def: "A", pick: "非常に高い", comment: "圧倒的なバースト火力とシナジーを持ち、全DPS中でもトップクラス。" },
+    { spec: "BlackMage", name: "黒魔道士 (BLM)", dps: "S", def: "A", pick: "中", comment: "動かない立ち回りが決まれば全ジョブ最高峰の単体火力を発揮。" },
+    { spec: "RedMage", name: "赤魔道士 (RDM)", dps: "A+", def: "S", pick: "高い", comment: "連続魔レイズによる立て直し力とバマジクの軽減で攻略の救世主。" },
+    { spec: "Summoner", name: "召喚士 (SMN)", dps: "A", def: "A+", pick: "中", comment: "機動力が非常に高く、ギミック処理をしながら安定して火力を出せる。" }
+  ]
+};
+
+let currentRoleTab = "tank";
+let liveRoleDpsCache = {};
+
+function renderRoleTier(role) {
+  currentRoleTab = role || currentRoleTab;
+  const rows = ROLE_TIER_DATA[currentRoleTab] || [];
+  const tbody = document.getElementById("role-tier-body");
+  if (!tbody) return;
+  tbody.innerHTML = rows.map(r => {
+    const live = liveRoleDpsCache[r.spec] || "-";
+    return `
+      <tr>
+        <td style="font-weight:700;color:#fff">${r.name}</td>
+        <td><span class="rank-badge" style="background:rgba(239,68,68,0.2);color:#fca5a5">${r.dps}</span></td>
+        <td><span class="rank-badge" style="background:rgba(16,185,129,0.2);color:#6ee7b7">${r.def}</span></td>
+        <td style="font-size:.8rem;color:var(--gold);font-weight:700">${r.pick}</td>
+        <td style="font-weight:700;color:#93c5fd">${live}</td>
+        <td style="font-size:.78rem;color:var(--text-mute)">${r.comment}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function fetchRoleLiveDps() {
+  const clientId = document.getElementById("fflogs-client-id").value.trim();
+  const clientSecret = document.getElementById("fflogs-client-secret").value.trim();
+  if (!clientId || !clientSecret) {
+    alert("実測DPSを取得するには FF Logs の Client ID と Client Secret を入力してください。");
+    return;
+  }
+  const selEnc = document.getElementById("sel-encounter").value;
+  const encounterId = selEnc === "custom" ? parseInt(document.getElementById("custom-encounter-id").value, 10) : parseInt(selEnc, 10);
+  const metric = document.getElementById("sel-metric").value;
+  const rows = ROLE_TIER_DATA[currentRoleTab] || [];
+
+  try {
+    const token = await getAccessToken(clientId, clientSecret);
+    for (const r of rows) {
+      const query = `query ($encounterId: Int!, $metric: CharacterRankingMetricType!, $specName: String!) { worldData { encounter(id: $encounterId) { characterRankings(specName: $specName, metric: $metric, page: 1) } } }`;
+      const res = await fetch("https://www.fflogs.com/api/v2/client", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ query, variables: { encounterId, metric, specName: r.spec } })
+      });
+      const json = await res.json();
+      const top = json.data?.worldData?.encounter?.characterRankings?.rankings?.[0];
+      liveRoleDpsCache[r.spec] = top?.amount ? Number(top.amount).toLocaleString("ja-JP", { maximumFractionDigits: 1 }) : "-";
+    }
+    renderRoleTier(currentRoleTab);
+  } catch (e) {
+    alert("実測DPS取得エラー: " + e.message);
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  renderRoleTier("tank");
+});
 </script>
 </body>
 </html>
