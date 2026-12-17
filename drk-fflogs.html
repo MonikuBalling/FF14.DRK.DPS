@@ -972,8 +972,8 @@ function startRecPipOverlay() {
   try {
     if (!pipCanvas) {
       pipCanvas = document.createElement("canvas");
-      pipCanvas.width = 240;
-      pipCanvas.height = 70;
+      pipCanvas.width = 140;
+      pipCanvas.height = 40;
     }
     if (!pipVideo) {
       pipVideo = document.createElement("video");
@@ -983,15 +983,15 @@ function startRecPipOverlay() {
       document.body.appendChild(pipVideo);
     }
     const ctx = pipCanvas.getContext("2d");
-    ctx.fillStyle = "#111827";
-    ctx.fillRect(0, 0, 240, 70);
+    ctx.fillStyle = "rgba(17, 24, 39, 0.85)";
+    ctx.fillRect(0, 0, 140, 40);
     ctx.fillStyle = "#ef4444";
     ctx.beginPath();
-    ctx.arc(32, 35, 10, 0, Math.PI * 2);
+    ctx.arc(18, 20, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 26px sans-serif";
-    ctx.fillText("REC 00:00", 52, 44);
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("REC 00:00", 30, 26);
 
     pipVideo.srcObject = pipCanvas.captureStream(5);
     pipVideo.play().then(() => {
@@ -1003,17 +1003,17 @@ function startRecPipOverlay() {
 function updateRecPipTimer(timeStr) {
   if (!pipCanvas) return;
   const ctx = pipCanvas.getContext("2d");
-  ctx.fillStyle = "#111827";
-  ctx.fillRect(0, 0, 240, 70);
+  ctx.fillStyle = "rgba(17, 24, 39, 0.85)";
+  ctx.fillRect(0, 0, 140, 40);
   if (recSeconds % 2 === 0) {
     ctx.fillStyle = "#ef4444";
     ctx.beginPath();
-    ctx.arc(32, 35, 10, 0, Math.PI * 2);
+    ctx.arc(18, 20, 6, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 26px sans-serif";
-  ctx.fillText(`REC ${timeStr}`, 52, 44);
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText(`REC ${timeStr}`, 30, 26);
 }
 
 function stopRecPipOverlay() {
