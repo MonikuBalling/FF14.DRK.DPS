@@ -614,7 +614,7 @@ function buildDrkAnalysisPrompt() {
     : "スキル回し・DPS最大化特化";
   const targetLine = contentName ? `対象コンテンツ: ${contentName}\n` : "";
 
-  return `このFF14（ファイナルファンタジーXIV）の「${jobLabel}」のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "主要バフ・2分バーストスキルの消化状況" },\n    { "title": "ジョブ固有バフ・リソース管理", "percent": 100, "status": "okまたはwarn", "detail": "ジョブゲージ・MP・ドット・軽減等の管理状況" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ],\n  "skill_windows": [\n    { "time": "00:06", "type": "ブラッドデリリアム / 影身具現 / 幻薬", "skills": ["ブラッドデリリアム", "影身具現", "漆黒の剣", "ソルトアース", "カーヴ・アンド・スピット", "シャドウブリンガー"], "complete": true, "note": "完走・または中断理由" }\n  ]\n}`;
+  return `このFF14（ファイナルファンタジーXIV）の「${jobLabel}」のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "主要バフ・2分バーストスキルの消化状況" },\n    { "title": "ジョブ固有バフ・リソース管理", "percent": 100, "status": "okまたはwarn", "detail": "ジョブゲージ・MP・ドット・軽減等の管理状況" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ],\n  "skill_windows": [\n    { "time": "00:06", "type": "ブラッドデリリアム / 影身具現 / 幻薬", "skills": ["ブラッドデリリアム", "影身具現", "漆黒の剣", "ソルトアース", "カーヴ・アンド・スピット", "シャドウブリンガー"], "complete": true, "note": "完走・または中断理由" }\n  ],\n  "party_timeline": [\n    { "time": "00:10", "category": "シナジー / 軽減 / 被弾", "actors": "PT全体・タンク・ヒラ等", "detail": "確認できた軽減バフ（リプライザル・牽制・アドル等）や2分シナジー（連環計・テクニカル等）、被弾・戦闘不能の状況と被り・抜けの評価" }\n  ]\n}`;
 }
 
 function renderStructuredAnalysis(rawText, outEl) {
@@ -678,6 +678,15 @@ function renderStructuredAnalysis(rawText, outEl) {
       </tr>
     `).join("");
 
+    const partyHtml = (data.party_timeline || []).map(p => `
+      <tr>
+        <td style="white-space:nowrap;font-weight:700;color:#93c5fd">${p.time || ""}</td>
+        <td style="font-size:.76rem;color:#fbbf24;font-weight:700">${p.category || ""}</td>
+        <td style="font-size:.76rem;color:#fff">${p.actors || ""}</td>
+        <td style="font-size:.76rem;color:var(--text-mute)">${p.detail || ""}</td>
+      </tr>
+    `).join("");
+
     outEl.style.whiteSpace = "normal";
     outEl.innerHTML = `
       <div style="margin-bottom:12px;padding:10px 12px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);border-radius:8px;color:#f3e8ff;font-weight:700">
@@ -692,6 +701,13 @@ function renderStructuredAnalysis(rawText, outEl) {
         <table>
           <thead><tr><th>タイム</th><th>種別</th><th>使用スキル</th><th>完走</th><th>メモ</th></tr></thead>
           <tbody>${windowsHtml || '<tr><td colspan="5" style="color:var(--text-mute)">データなし</td></tr>'}</tbody>
+        </table>
+      </div>
+      <div style="font-weight:700;color:#fff;margin:12px 0 6px">🛡️ PT全体の軽減・シナジー・被弾タイムライン（映像解析）</div>
+      <div style="overflow-x:auto;margin-bottom:12px">
+        <table>
+          <thead><tr><th>タイム</th><th>種別</th><th>対象・ロール</th><th>軽減 / シナジー / 被弾状況</th></tr></thead>
+          <tbody>${partyHtml || '<tr><td colspan="4" style="color:var(--text-mute)">データなし</td></tr>'}</tbody>
         </table>
       </div>
       <div style="font-weight:700;color:#fff;margin:12px 0 6px">🗺️ ギミック解説＆動きの評価</div>
