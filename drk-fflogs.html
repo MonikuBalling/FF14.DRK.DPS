@@ -547,17 +547,39 @@ async function syncLatestZones() {
       body: JSON.stringify({ query })
     });
     const json = await res.json();
-    const zones = (json.data?.worldData?.zones || []).filter(z => z.encounters && z.encounters.length > 0).slice(-6).reverse();
+    const allZones = (json.data?.worldData?.zones || []).filter(z => z.encounters && z.encounters.length > 0);
+    // 最新のゾーン（IDが大きい順）から上位6個を取得
+    allZones.sort((a, b) => (b.id || 0) - (a.id || 0));
+    const zones = allZones.slice(0, 6);
+
+    // Gemini APIキーがあれば英語のゾーン名・ボス名を日本語に一括翻訳
+    const apiKey = document.getElementById("gemini-api-key")?.value?.trim();
+    let jaMap = {};
+    if (apiKey) {
+      try {
+        showStatus("🌐 最新ボス一覧を日本語に翻訳中...", true);
+        const names = [];
+        zones.forEach(z => {
+          names.push(z.name);
+          z.encounters.forEach(e => names.push(e.name));
+        });
+        const prompt = `以下のFF14の英語のコンテンツ名・ボス名を、日本のFF14公式日本語名に翻訳して、元の英語をキー・日本語を値とした純粋なJSONオブジェクトのみで返してください。\n${JSON.stringify(names)}`;
+        const trText = await callGeminiWithFallback(apiKey, [{ text: prompt }]);
+        const m = trText.replace(/```json\s*/gi, "").replace(/```\s*/g, "").match(/\{[\s\S]*\}/);
+        if (m) jaMap = JSON.parse(m[0]);
+      } catch (e) {}
+    }
+
     const sel = document.getElementById("sel-encounter");
     const customOpt = sel.querySelector('option[value="custom"]');
     sel.innerHTML = "";
     zones.forEach(z => {
       const grp = document.createElement("optgroup");
-      grp.label = z.name;
+      grp.label = jaMap[z.name] || z.name;
       z.encounters.forEach(enc => {
         const opt = document.createElement("option");
         opt.value = enc.id;
-        opt.textContent = `${enc.name} (ID: ${enc.id})`;
+        opt.textContent = `${jaMap[enc.name] || enc.name} (ID: ${enc.id})`;
         grp.appendChild(opt);
       });
       sel.appendChild(grp);
