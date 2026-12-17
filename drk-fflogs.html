@@ -168,6 +168,42 @@ tr:hover td{background:rgba(168,85,247,0.06)}
     <div class="panel-title">📊 2. 暗黒騎士 (DarkKnight) ランキング＆スキル回しデータ取得</div>
     <div class="form-grid">
       <div class="field">
+        <label>対象ジョブ（全ジョブ対応）</label>
+        <select id="sel-fflogs-job">
+          <optgroup label="🛡️ タンク">
+            <option value="DarkKnight" selected>暗黒騎士 (DRK)</option>
+            <option value="Paladin">ナイト (PLD)</option>
+            <option value="Warrior">戦士 (WAR)</option>
+            <option value="Gunbreaker">ガンブレイカー (GNB)</option>
+          </optgroup>
+          <optgroup label="💚 ヒーラー">
+            <option value="WhiteMage">白魔道士 (WHM)</option>
+            <option value="Scholar">学者 (SCH)</option>
+            <option value="Astrologian">占星術師 (AST)</option>
+            <option value="Sage">賢者 (SGE)</option>
+          </optgroup>
+          <optgroup label="⚔️ 近接DPS (メレー)">
+            <option value="Viper">ヴァイパー (VPR)</option>
+            <option value="Samurai">侍 (SAM)</option>
+            <option value="Reaper">リーパー (RPR)</option>
+            <option value="Ninja">忍者 (NIN)</option>
+            <option value="Dragoon">竜騎士 (DRG)</option>
+            <option value="Monk">モンク (MNK)</option>
+          </optgroup>
+          <optgroup label="🏹 遠隔物理DPS (レンジ)">
+            <option value="Bard">吟遊詩人 (BRD)</option>
+            <option value="Machinist">機工士 (MCH)</option>
+            <option value="Dancer">踊り子 (DNC)</option>
+          </optgroup>
+          <optgroup label="🔮 遠隔魔法DPS (キャスター)">
+            <option value="Pictomancer">ピクトマンサー (PCT)</option>
+            <option value="BlackMage">黒魔道士 (BLM)</option>
+            <option value="Summoner">召喚士 (SMN)</option>
+            <option value="RedMage">赤魔道士 (RDM)</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="field">
         <label>対象ボス / 階層（Encounter ID）</label>
         <select id="sel-encounter">
           <option value="101">アルカディア：ヘビー級 1層 (Encounter 101)</option>
@@ -461,17 +497,19 @@ async function fetchDrkRankings() {
     ? parseInt(document.getElementById("custom-encounter-id").value, 10)
     : parseInt(selEnc, 10);
   const metric = document.getElementById("sel-metric").value;
+  const specName = document.getElementById("sel-fflogs-job")?.value || "DarkKnight";
+  const jobLabel = document.getElementById("sel-fflogs-job")?.selectedOptions?.[0]?.text || specName;
 
-  showStatus("FF Logs API へ接続し、暗黒騎士のデータを取得中...", true);
+  showStatus(`FF Logs API へ接続し、${jobLabel} のデータを取得中...`, true);
 
   try {
     const token = await getAccessToken(clientId, clientSecret);
     const query = `
-      query ($encounterId: Int!, $metric: CharacterRankingMetricType!) {
+      query ($encounterId: Int!, $metric: CharacterRankingMetricType!, $specName: String!) {
         worldData {
           encounter(id: $encounterId) {
             name
-            characterRankings(specName: "DarkKnight", metric: $metric, page: 1)
+            characterRankings(specName: $specName, metric: $metric, page: 1)
           }
         }
       }
@@ -482,7 +520,7 @@ async function fetchDrkRankings() {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${token}`
       },
-      body: JSON.stringify({ query, variables: { encounterId, metric } })
+      body: JSON.stringify({ query, variables: { encounterId, metric, specName } })
     });
 
     if (!res.ok) {
@@ -568,6 +606,7 @@ function renderSkillIcons(skills) {
 function buildDrkAnalysisPrompt() {
   const rule = document.getElementById("sel-gimmick-rule")?.value || "game8";
   const contentName = (document.getElementById("gimmick-content-name")?.value || "").trim();
+  const jobLabel = document.getElementById("sel-fflogs-job")?.selectedOptions?.[0]?.text || "暗黒騎士 (DRK)";
   const ruleLabel = rule === "game8"
     ? "Game8（日本野良主流・基本散開/処理法）"
     : rule === "idyll"
@@ -575,7 +614,7 @@ function buildDrkAnalysisPrompt() {
     : "スキル回し・DPS最大化特化";
   const targetLine = contentName ? `対象コンテンツ: ${contentName}\n` : "";
 
-  return `このFF14（ファイナルファンタジーXIV）の暗黒騎士のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "ブラッドデリリアム・ソルトアース・影身具現等の消化状況" },\n    { "title": "「暗黒」バフ維持・MP/ゲージ管理", "percent": 100, "status": "okまたはwarn", "detail": "暗黒維持やMP・ブラッドゲージ溢れの有無" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ],\n  "skill_windows": [\n    { "time": "00:06", "type": "ブラッドデリリアム / 影身具現 / 幻薬", "skills": ["ブラッドデリリアム", "影身具現", "漆黒の剣", "ソルトアース", "カーヴ・アンド・スピット", "シャドウブリンガー"], "complete": true, "note": "完走・または中断理由" }\n  ]\n}`;
+  return `このFF14（ファイナルファンタジーXIV）の「${jobLabel}」のプレイ映像を分析し、必ず以下のJSON形式のみで出力してください（前後に説明文や\`\`\`json等は不要、純粋なJSONのみ）。\n${targetLine}採用する攻略・評価基準: ${ruleLabel}\n\n{\n  "summary": "全体評価の短い一言（日本語）",\n  "checklist": [\n    { "title": "GCD稼働（常に攻撃を回す）", "percent": 95, "status": "okまたはwarn", "detail": "止まった箇所や理由の簡潔な説明" },\n    { "title": "アビリティ消化（リキャスト撃ち）", "percent": 90, "status": "okまたはwarn", "detail": "主要バフ・2分バーストスキルの消化状況" },\n    { "title": "ジョブ固有バフ・リソース管理", "percent": 100, "status": "okまたはwarn", "detail": "ジョブゲージ・MP・ドット・軽減等の管理状況" }\n  ],\n  "suggestions": [\n    { "severity": "majorまたはmediumまたはminor", "title": "改善提案のタイトル", "detail": "具体的な改善方法・何分何秒頃でどう直すべきか" }\n  ],\n  "gimmicks": [\n    { "time": "00:30〜01:00", "name": "ギミック名", "mechanic": "${ruleLabel}での仕組みとタンク(MT/ST)の正しい動き方", "evaluation": "撮影者の動きの評価・失敗があれば原因" }\n  ],\n  "skill_windows": [\n    { "time": "00:06", "type": "ブラッドデリリアム / 影身具現 / 幻薬", "skills": ["ブラッドデリリアム", "影身具現", "漆黒の剣", "ソルトアース", "カーヴ・アンド・スピット", "シャドウブリンガー"], "complete": true, "note": "完走・または中断理由" }\n  ]\n}`;
 }
 
 function renderStructuredAnalysis(rawText, outEl) {
