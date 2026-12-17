@@ -430,6 +430,7 @@ tr:hover td{background:rgba(168,85,247,0.06)}
         <tbody id="role-tier-body"></tbody>
       </table>
     </div>
+    <div id="role-rank-reason" style="display:none;margin-top:12px;background:var(--bg-base);border:1px solid rgba(168,85,247,0.35);border-radius:8px;padding:12px 14px;font-size:.82rem;line-height:1.65;white-space:pre-wrap"></div>
   </div>
 </div>
 
@@ -1292,6 +1293,23 @@ async function fetchRoleLiveDps() {
       liveRoleDpsCache[r.spec] = top?.amount ? Number(top.amount).toLocaleString("ja-JP", { maximumFractionDigits: 1 }) : "-";
     }
     renderRoleTier(currentRoleTab);
+
+    // 順位になった理由をAIで自動解説
+    const apiKey = document.getElementById("gemini-api-key")?.value?.trim();
+    const reasonEl = document.getElementById("role-rank-reason");
+    if (apiKey && reasonEl) {
+      reasonEl.style.display = "block";
+      reasonEl.textContent = "🤖 なぜこの順位になったのか（火力・操作難易度・安定感の違い）を分析中...";
+      const sorted = [...rows].sort((a, b) => (Number(String(liveRoleDpsCache[b.spec] || "0").replace(/,/g, "")) || 0) - (Number(String(liveRoleDpsCache[a.spec] || "0").replace(/,/g, "")) || 0));
+      const summaryLines = sorted.map((r, i) => `${i + 1}位: ${r.name} (実測1位DPS: ${liveRoleDpsCache[r.spec]})`).join("\n");
+      const prompt = `FF14の最新環境における以下のロール順位について、なぜこの順位（1位〜最下位）になっているのかを、①純粋な火力・シナジーの違い、②操作難易度（敷居の低さ・忙しさ）、③防御・安定感・攻略適性、の3つの観点から初心者にも分かりやすく日本語で解説してください。\n\n${summaryLines}`;
+      try {
+        const reasonText = await callGeminiWithFallback(apiKey, [{ text: prompt }]);
+        reasonEl.textContent = reasonText;
+      } catch (err) {
+        reasonEl.textContent = "※順位理由のAI解説はGemini APIキー設定時（混雑時以外）に表示されます。";
+      }
+    }
   } catch (e) {
     alert("実測DPS取得エラー: " + e.message);
   }
