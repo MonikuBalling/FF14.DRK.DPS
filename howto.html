@@ -62,9 +62,13 @@ a{color:#60a5fa}
     <ol>
       <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio（APIキー作成ページ）</a> を開きます。</li>
       <li>Googleアカウントでログインし、<strong>「APIキーを作成」</strong> を押します。</li>
-      <li>発行されたキーをコピーし、解析ハブの <strong>「Gemini API キー」</strong> 欄に貼り付けます。</li>
+      <li>発行されたキーを下の欄に貼り付けて「保存」を押します。</li>
     </ol>
-    <div class="tip">💡 一度入力して解析を実行すると、お使いのブラウザに自動保存されます。</div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <input type="password" id="ht-gemini-key" placeholder="ここに Gemini API キーを貼り付け" style="flex:1;min-width:220px;background:var(--bg-base);border:1px solid var(--line);color:var(--text-main);padding:8px 12px;border-radius:6px">
+      <button type="button" onclick="saveHowtoKeys()" style="background:var(--accent);color:#fff;border:none;padding:8px 16px;border-radius:6px;font-weight:700;cursor:pointer">💾 保存する</button>
+    </div>
+    <div class="tip">💡 一度保存すると、解析ハブ側にも自動で反映されます。</div>
   </div>
 
   <div class="card">
@@ -72,8 +76,16 @@ a{color:#60a5fa}
     <ol>
       <li><a href="https://www.fflogs.com/api/clients/" target="_blank" rel="noopener">FF Logs API Clients</a> にログインします。</li>
       <li><strong>「Create Client」</strong> を押し、Name に <code>MyFF14Hub</code>、Redirect URL に <code>http://localhost</code> を入力します（※「パブリッククライアント」のチェックは<strong>外したまま</strong>作成してください）。</li>
-      <li>発行された <strong>Client ID</strong> と <strong>Client Secret</strong> を解析ハブに貼り付け、「💾 キーをブラウザに保存」を押します。</li>
+      <li>発行された <strong>Client ID</strong> と <strong>Client Secret</strong> を下の欄に貼り付けて「保存」を押します。</li>
     </ol>
+    <div style="margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
+      <input type="text" id="ht-fflogs-id" placeholder="FF Logs Client ID" style="background:var(--bg-base);border:1px solid var(--line);color:var(--text-main);padding:8px 12px;border-radius:6px">
+      <input type="password" id="ht-fflogs-sec" placeholder="FF Logs Client Secret" style="background:var(--bg-base);border:1px solid var(--line);color:var(--text-main);padding:8px 12px;border-radius:6px">
+    </div>
+    <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button type="button" onclick="saveHowtoKeys()" style="background:var(--accent);color:#fff;border:none;padding:8px 16px;border-radius:6px;font-weight:700;cursor:pointer">💾 FF Logsキーを保存する</button>
+      <span id="ht-save-status" style="font-size:.82rem;color:#34d399;font-weight:700"></span>
+    </div>
   </div>
 
   <div class="card">
@@ -102,5 +114,22 @@ a{color:#60a5fa}
     </ul>
   </div>
 </div>
+<script>
+window.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("ht-gemini-key").value = localStorage.getItem("ff14_gemini_api_key") || "";
+  document.getElementById("ht-fflogs-id").value = localStorage.getItem("fflogs_client_id") || "";
+  document.getElementById("ht-fflogs-sec").value = localStorage.getItem("fflogs_client_secret") || "";
+});
+
+function saveHowtoKeys() {
+  const gem = document.getElementById("ht-gemini-key").value.trim();
+  const fid = document.getElementById("ht-fflogs-id").value.trim();
+  const fsec = document.getElementById("ht-fflogs-sec").value.trim();
+  if (gem) localStorage.setItem("ff14_gemini_api_key", gem);
+  if (fid) localStorage.setItem("fflogs_client_id", fid);
+  if (fsec) localStorage.setItem("fflogs_client_secret", fsec);
+  document.getElementById("ht-save-status").textContent = "✅ 保存しました！右上の「🌑 解析ハブへ戻る」からすぐ使えます。";
+}
+</script>
 </body>
 </html>
